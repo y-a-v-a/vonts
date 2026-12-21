@@ -80,17 +80,16 @@ describe('temperature levels', () => {
     expect(glyphStyle(fam, 'a', 1, 1)).toEqual(a);
   });
 
-  it('generates valid outlines for every preset at every level', () => {
-    for (const p of PRESETS)
-      for (const t of [0.3, 0.6, 1])
-        for (const seed of [1, 2]) {
-          const r = generate(p.doc, { weight: p.weight, temperature: t, seed });
-          expect(r.temperature).toBe(t);
-          expect(r.seed).toBe(seed);
-          for (const g of r.glyphs) {
-            expect(g.contours.length, `${p.id} t=${t} ${g.char}`).toBeGreaterThan(0);
-            expect(g.advance).toBeGreaterThan(0);
-          }
+  it.each(PRESETS.map((p) => [p.id, p] as const))('generates valid outlines at every level (%s)', (id, p) => {
+    for (const t of [0.3, 0.6, 1])
+      for (const seed of [1, 2]) {
+        const r = generate(p.doc, { weight: p.weight, temperature: t, seed });
+        expect(r.temperature).toBe(t);
+        expect(r.seed).toBe(seed);
+        for (const g of r.glyphs) {
+          expect(g.contours.length, `${id} t=${t} ${g.char}`).toBeGreaterThan(0);
+          expect(g.advance).toBeGreaterThan(0);
         }
+      }
   });
 });
