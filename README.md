@@ -1,31 +1,41 @@
 # vonts
 
-**Draw one glyph. Pause for three seconds. Get sixty-two.**
+**Scribble something. Pause for three seconds. It grows letters.**
 
-vonts is a small browser app with an Illustrator-style pen tool. Draw a letter, a mark or a squiggle on the sketch pad. When you stop for three seconds, the app generates a matching `a–z A–Z 0–9` alphabet from your drawing. You can then export it as an `.otf` font.
+vonts is a small browser app that turns a scribble into a typeface. Not a typeface *inspired by* your scribble: the line you drew is spliced into all 62 letters of `a–z A–Z 0–9`. A claw mark grows barbs, a spiral swallows the alphabet, a tantrum shatters it. You can export the result as an `.otf` that never sets the same letter the same way twice in a row.
 
 Everything runs in the browser, with no server and no network calls after the page loads.
 
-![Eight sketches, eight typefaces: every row is the word "Vonts" set in a font generated from the sketch on its left](screenshots/00-gallery.png)
+![Eight scribbles and the word "Vonts" set in the font each one grew into: claws became Thorn, a spiral became Eclipse, and so on](screenshots/00-gallery.png)
 
-The **vonts** masthead is set in *Vonts Quill*, and the section headings in *Vonts Slab*. Both are `.otf` files that vonts generated from its own preset sketches (`npm run build:fonts`), so the page's typography is made with the page itself.
+Nobody picked those styles. Each scribble was measured and grew into the species that suited it.
+
+The **vonts** masthead is set in *Vonts Claw*, the font in the top left corner above. As soon as you draw something, the masthead wears your font instead. The section headings are in *Vonts Slab*, from the app's tamer days. Both are `.otf` files that vonts made itself (`npm run build:fonts`).
 
 ## Screenshots
 
+![The specimen flicking between the three takes in the font](screenshots/10-boil.png)
+
+**Boil:** every letter comes in three takes. The button flicks the whole text between them, like the wobbling lines in hand-drawn cartoons. (This is an animated PNG.)
+
+![One scribble grown into thirteen species and a chimera](screenshots/03-species.png)
+
+**One scribble, thirteen species,** plus a chimera in which every letter picks its own.
+
+![The same scribble at rising feral settings](screenshots/09-feral.png)
+
+**Feral:** at 0 the drawing is only measured, which is all vonts used to do. Turn it up and the scribble takes over. Past 88 the font goes rabid: letters jump out of line and out of scale, and start catching other species from each other.
+
 | | |
 | --- | --- |
-| ![The Quill sketch and its calligraphic italic alphabet](screenshots/01-hero-quill.png) | ![Pen tool mid-drawing, with handles and the rubber-band preview](screenshots/02-pen-tool.png) |
-| **Quill:** three strokes become a hooked, high-contrast italic. The drawing is recognized as a “d” and fills that slot. | **Pen tool:** Illustrator-style anchors, handles and a live rubber band. |
-| ![A square becomes a block alphabet](screenshots/03-block-alphabet.png) | ![Block font specimen](screenshots/04-block-specimen.png) |
-| **Block:** one square, four corners, sixty-two letters. | **Live specimen:** editable text set in the generated font through `FontFace`. |
-| ![Zigzag wobble specimen](screenshots/05-zigzag-specimen.png) | ![Glyph inspector close-up with construction lines](screenshots/06-inspector.png) |
-| **Zigzag:** alternating corners turn into hand-drawn jitter. | **Inspector:** click any glyph to see its outline, centerline strokes, metrics and advance. |
-| ![Dark mode with the Slab preset](screenshots/07-dark-slab.png) | ![Phone layout with the Hex preset](screenshots/08-mobile-hex.png) |
-| **Slab (dark mode):** short kinked stroke ends become serifs. | **Hex on a phone:** a hexagon becomes a six-sided alphabet. |
+| ![The page after loading the Claws scribble](screenshots/01-hero.png) | ![Scribbling with the mouse; slow passages are thick, fast ones thin](screenshots/02-scribble.png) |
+| **The page,** masthead included, dressed in the font it just grew. | **Scribble tool:** slow strokes are thick, fast ones thin. |
+| ![Comics-page specimen in the Shard species](screenshots/04-comic-shard.png) | ![Full Tangle alphabet](screenshots/05-alphabet-tangle.png) |
+| **Specimen:** a comics page of editable text. This one is *Rage*, which became Shard. | **Alphabet:** *Curls* became Tangle. The pen never lifts, not even between strokes. |
+| ![Glyph inspector with three takes of the letter g](screenshots/06-inspector.png) | ![Dark mode, Signal species](screenshots/07-dark.png) |
+| **Inspector:** outline, centerlines, metrics and all three takes. | **Dark mode:** *Swell* became Signal, whose lines run on from letter to letter. |
 
-![One sketch at rising temperature: exact, nudge, flip, drift](screenshots/09-temperature.png)
-
-**Temperature:** the same Loop sketch from 0 to 1. The style gets exaggerated, then serifs and faceted bowls flip in, then every letter drifts on its own.
+<img src="screenshots/08-phone.png" alt="Phone layout with the Nest scribble" width="320">
 
 Regenerate them with `npm run screenshots`.
 
@@ -33,6 +43,7 @@ Regenerate them with `npm run screenshots`.
 
 | Action | How |
 | --- | --- |
+| Just draw | Scribble (<kbd>B</kbd>, the default): drag. Speed sets the thickness; a stylus uses pressure |
 | Corner point | Pen (<kbd>P</kbd>): click |
 | Smooth point (curve) | Pen: click and drag to pull out symmetric handles |
 | Cusp (break the handle while placing) | Pen: <kbd>Alt</kbd> + drag |
@@ -46,29 +57,36 @@ Regenerate them with `npm run screenshots`.
 | Delete point / path | Select, then <kbd>Delete</kbd> / <kbd>Backspace</kbd> |
 | Undo / redo | <kbd>Ctrl/⌘</kbd>+<kbd>Z</kbd>, <kbd>Shift</kbd>+<kbd>Ctrl/⌘</kbd>+<kbd>Z</kbd> |
 
-The generator runs 3 seconds after your last edit. A striped bar under the pad counts down, and **Generate now** skips the wait. The **Weight** slider regenerates right away.
+The generator runs 3 seconds after your last edit. A striped bar under the pad counts down, and **Generate now** skips the wait. The sliders regenerate right away. A scribble is stored as a handful of Bézier points, so you can still edit it with the Select tool.
 
-- **Presets:** the strip above the pad loads example sketches (Loop, Quill, Block, Slab, Zigzag, Hex, Wide A, Ribbon) and generates immediately.
-- **Inspector:** click a glyph for a close-up with metric lines, the centerline strokes it was built from, and its advance width. Step through glyphs with ← / →.
-- **Live specimen:** every generation is installed as a real web font through the `FontFace` API. The waterfall under the grid is editable text in that font: click a line and type.
-- **Temperature:** at 0 you get exactly the style your sketch implies. Turn it up for something less predictable (see [Temperature](#6-temperature-srcstyletemperaturets)). **Reroll** samples again at the same temperature.
+- **Feral:** how much the scribble is in charge. 0 gives tidy letters that only measure the drawing.
+- **Mutate:** a preview of your scribble in every species. **Auto** lets the drawing decide, **Chimera** gives each letter a species of its own.
+- **Presets:** eight scribbles to steal (Claws, Spiral, Rage, Nest, Swell, Pulse, Curls, Hail) and the eight tidy sketches from before (Loop, Quill, Block, Slab, Zigzag, Hex, Wide A, Ribbon).
+- **Inspector:** click a glyph for a close-up with metric lines, the centerline strokes it was built from, and its advance width and its takes. Step through glyphs with ← / →. Hovering over a letter in the grid makes it twitch between takes.
+- **Live specimen:** every generation is installed as a real web font through the `FontFace` API. The comics page under the grid is editable text in that font: click a panel and type. **Boil** animates it.
+- **Temperature:** at 0 you get exactly the style your sketch implies. Turn it up for something less predictable (see [Temperature](#7-temperature-srcstyletemperaturets)). **Reroll** rolls the dice again: other barbs, other cracks, sometimes another species.
 - **Export:** give the font a name and click **Export .otf**.
 
 ## How it works
 
 ```
-sketch (Bézier paths)
-   ├─► feature extraction ──► style parameters ─┐
-   └─► tiny MLP classifier ──► "looks like a" ──┤
-                                                 ▼
-        62 parametric skeletons ─► terminals, wobble, slant ─► nib-stroked outlines ─► grid / specimen / OTF
+scribble ─► Bézier paths with ink
+   ├─► feature extraction ──► style parameters ──► 62 parametric skeletons ─┐
+   ├─► tiny MLP classifier ─► "looks like a" ───────────────────────────────┤
+   │                                                                        ▼
+   │                                      feral 0: terminals, wobble, slant ─► nib-stroked outlines ─┐
+   │                                                                        │                        │
+   └─► genome ─► species ───────────────► feral > 0: bend, then grow ◄──────┘                        │
+                                              3 takes per letter ────────────────────────────────────┤
+                                                                                                     ▼
+                                                                     grid / specimen / OTF with calt, ss01, ss02
 ```
 
-All generation runs in a Web Worker (`src/worker.ts`) so drawing never stutters. A full alphabet takes roughly 30–150 ms.
+Generation runs in a pool of one to four Web Workers (`src/engine.ts`) so drawing never stutters. A tame alphabet takes roughly 30–150 ms. A feral one is 186 much busier glyphs and takes one to five seconds of CPU time, depending on the species, shared by the pool.
 
-### 1. Reading the drawing (`src/style/features.ts`)
+### 1. Measuring the drawing (`src/style/features.ts`)
 
-The drawing is treated as a **style sample**, not as a shape to copy. The app measures it and turns the measurements into style parameters:
+This part treats the drawing as a **style sample**, not as a shape to copy. The app measures it and turns the measurements into style parameters:
 
 | Measured in the sketch | Becomes |
 | --- | --- |
@@ -98,6 +116,8 @@ When the classifier is at least 50% confident, two things happen:
 
 Below 50%, the drawing counts as a pure style sample.
 
+The network has only ever seen letters, so it will call a furious knot a “w” with 99% confidence. In feral mode it is only believed when the drawing also lies close to that letter's skeleton (a chamfer distance).
+
 I chose this over a generative font model on purpose. The small open font-generation models are still too large or too fragile to run well in a browser tab, while a classifier plus a parametric system is instant, deterministic and testable.
 
 ### 3. Building glyphs (`src/glyphs/`)
@@ -114,13 +134,51 @@ Centerlines are expanded into filled outlines with [Clipper](https://github.com/
 
 Outer contours come out counter-clockwise and counters clockwise, as font rasterizers expect.
 
-### 5. OTF export (`src/export/otf.ts`)
+### 5. Going feral (`src/feral/`)
 
-The outlines are packed into a CFF-flavored OpenType font with [opentype.js](https://github.com/opentypejs/opentype.js): `.notdef`, `space` and the 62 glyphs, 1000 units per em. The e2e suite loads the exported file into Chromium's `FontFace`. Chromium sanitizes fonts with OTS, so a successful load means the file is well-formed.
+The steps above boil a drawing down to a dozen averages, and averages are why the results looked like fonts. So there is a second reading, the **genome** (`genome.ts`), that keeps the drawing itself in forms that can be spliced into a letter:
 
-### 6. Temperature (`src/style/temperature.ts`)
+| Taken from the scribble | Used for |
+| --- | --- |
+| **Gesture:** the longest stroke, minus its straight-line progress | Added to a letter's stem, it makes the stem perform the scribble |
+| **Ink:** all lines, stretched to a unit box, with pressure | Scratched through letters, or shrunk to a brush tip |
+| **Rhythm:** how violently the hand turned over time | Paces barbs, rings, drips and bands |
+| **Magnetic field:** the direction of the nearest ink at each spot | Bends every centerline |
+| **Cartogram:** where the ink is dense and where it is empty | Dense parts of the letter swell, empty parts shrink |
+| **Cuts:** the straightest long moves | Fracture lines |
+| **Vitals:** Shannon entropy of the turns, crossings, coils, angularity | Choosing a species, and how hard it bites |
 
-Everything above is deterministic: one sketch gives one style. The **Temperature** slider samples *around* that inferred style instead, much like temperature in a language model. It works in three overlapping levels:
+Every skeleton is first bent by the field and the cartogram (`mutate.ts`). Then one of thirteen **species** (`species.ts`) grows on it:
+
+| Species | What it does | Grows from |
+| --- | --- | --- |
+| Thorn | Strokes sharpen into needles and grow barbs where the hand turned hard | A few separate slashes |
+| Tangle | Every stem performs the scribble, lap after lap | Coils and curls |
+| Gouge | Slabs of black with the scribble scratched straight through | Dense knots |
+| Eclipse | The scribble closes into stained glass and swaps black for white | Spirals |
+| Shard | Letters break along the straightest lines and blow apart | Angry zigzags |
+| Glitch | Scanlines tear sideways, following the sway of the drawing | Spiky single lines |
+| Signal | Lines repeat the gesture and run on from letter to letter | Calm waves |
+| Echo | Shockwaves at the rhythm of the hand | One plain loop |
+| Melt | Drips where the rhythm lets go | Tall, soft shapes |
+| Fur | Hair along every stroke, combed by the gesture | A few crossing strokes |
+| Web | String art on the times table; the multiplier comes from loops and crossings | Angular closed shapes |
+| Swarm | Letters made of small copies of the scribble | Many short marks |
+| Ben Day | Newsprint dots, blown away along the drawing | Plain straight lines |
+
+`pick.ts` scores how well each species fits the vitals and adds a little seeded luck. Like the mappings in step 1, those scores are my taste written down as numbers, not something learned.
+
+The result stays deterministic: the same scribble, settings and seed always give the same font.
+
+### 6. OTF export (`src/export/otf.ts`)
+
+The outlines are packed into a CFF-flavored OpenType font with [opentype.js](https://github.com/opentypejs/opentype.js): `.notdef`, `space` and the 62 glyphs, 1000 units per em. A feral font adds two alternates per letter, 188 glyphs in all. The e2e suite loads the exported file into Chromium's `FontFace`. Chromium sanitizes fonts with OTS, so a successful load means the file is well-formed.
+
+**The font rolls its own dice (`src/export/gsub.ts`).** A feral font contains a small Markov chain, written as an OpenType contextual substitution. Which take a letter gets depends on the letter before it *and* on which take that one was. No glyph ever asks for its own take, so the letters in “zzz” always differ from their neighbors. It sits in the `calt` feature, which browsers and most design apps switch on by default, so this works outside vonts too. `ss01` and `ss02` set a whole text in one take. All takes of a letter share one advance width, so text never reflows.
+
+### 7. Temperature (`src/style/temperature.ts`)
+
+One sketch gives one style. The **Temperature** slider samples *around* that inferred style instead, much like temperature in a language model. It works in three overlapping levels:
 
 | Temperature | Level | What changes |
 | --- | --- | --- |
@@ -143,9 +201,11 @@ npm run test:e2e     # end-to-end tests (Playwright, builds + previews the app)
 npm run typecheck
 npm run build        # static site in dist/
 npm run train:model  # retrain the classifier (~2 min), writes src/classifier/weights.json
-npm run build:fonts  # regenerate the house fonts (Vonts Quill / Vonts Slab) from their preset sketches
+npm run build:fonts  # regenerate the house fonts (Vonts Claw / Slab / Quill) from their preset sketches
 npm run screenshots  # rebuild and recapture screenshots/
 ```
+
+Playwright normally downloads its own Chromium (`npx playwright install chromium`). To use one you already have, set `CHROMIUM_PATH`; the e2e tests and the screenshot scripts respect it.
 
 Dev helpers:
 
@@ -155,7 +215,7 @@ npx tsx scripts/contact-sheet.ts sheet.svg '{}' '{"slant":12,"contrast":0.6}' '{
 node scripts/svg-to-png.mjs sheet.svg sheet.png
 ```
 
-In the browser console, `window.vonts` exposes `loadSketch(doc)`, `loadPreset(id)`, `setTemperature(t, seed?)`, `sketch`, `result` and `generateNow()`.
+In the browser console, `window.vonts` exposes `loadSketch(doc)`, `loadPreset(id)`, `setTemperature(t, seed?)`, `setFeral(f, species?)`, `sketch`, `result` and `generateNow()`.
 
 Run `npm run train:model` again whenever you change the skeletons, so the classifier keeps matching them. Also run `npm run build:fonts` so the house fonts pick up the change.
 
@@ -163,18 +223,20 @@ Run `npm run train:model` again whenever you change the skeletons, so the classi
 
 ```
 src/
-  sketch/       document model, undo history, pen/select tool controller (DOM-free), pad metrics, presets
+  sketch/       document model, undo history, scribble/pen/select tool controller (DOM-free), freehand curve fitting, presets
   style/        sketch → features → style parameters; temperature sampling
   glyphs/       charset, style params, stroke pen, 62 skeletons, decorations, glyph assembly
   render/       stroke → outline expansion (Clipper)
+  feral/        genome, thirteen species, choosing one, bending and growing letters
+  geometry/     vectors, Béziers, variable-width brush
   classifier/   rasterizer, MLP (inference + training), synthetic data, bundled weights
-  export/       OpenType export
-  ui/           sketch pad view, glyph grid, inspector, live FontFace specimen, thumbnails
+  export/       OpenType export, contextual alternates
+  ui/           sketch pad view, species strip, glyph grid, inspector, live FontFace specimen, thumbnails
   assets/fonts/ the house fonts, generated by vonts itself
   generator.ts  the pipeline;  worker.ts / engine.ts  off-main-thread execution
   idle.ts       the 3-second idle trigger
-tests/unit/     Vitest: geometry, tools, features, glyphs, outlines, classifier, generator, OTF, presets
-tests/e2e/      Playwright: drawing, idle generation, recognition, export, weight, undo, select, presets, inspector, house fonts
+tests/unit/     Vitest: geometry, tools, features, glyphs, outlines, classifier, generator, OTF, presets, freehand fitting, genome and species, alternates
+tests/e2e/      Playwright: drawing, idle generation, recognition, export, weight, undo, select, presets, inspector, house fonts, scribbling, species, boil, alternates
 scripts/        classifier training, house fonts, screenshots, contact sheets
 screenshots/    README screenshots
 ```
@@ -189,6 +251,8 @@ screenshots/    README screenshots
 
 - **The style mappings are heuristics.** They read a drawing's geometry, not its intent. What they miss: a drawing's *meaning* (a sketch of a cat won't give you cat-themed letters) and the optical corrections a type designer would make, such as overshoot, stroke-weight compensation and spacing tuned per pair.
 - **Recognition is case- and look-alike-blind.** Once the drawing is normalized, `o/O/0` and `l/I/1` look the same. The classifier has also only seen synthetic letters, so unusual handwriting may be read as a style sample instead.
+- **Feral fonts are for display.** Legibility is what the slider spends. Above 80 expect posters, not paragraphs.
+- **Feral files are heavy.** They run from about 60 KB (Shard) to 2 MB (Swarm, Tangle, Signal, Ben Day).
 - **The exported font is minimal:** no kerning, no hinting, no punctuation beyond the space. Outlines are polygons, which render fine but make files larger than hand-drawn Béziers would.
 
 ## License
