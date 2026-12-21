@@ -10,9 +10,11 @@ const BOTTOM = -300;
 export class Inspector {
   private glyphs: GlyphData[] = [];
   private index = 0;
+  private take = 0;
   private xHeight = 500;
   private readonly svg: SVGSVGElement;
   private readonly title: HTMLElement;
+  private readonly takes: HTMLElement;
   private readonly facts: HTMLElement;
 
   constructor(private readonly dialog: HTMLDialogElement) {
@@ -24,6 +26,7 @@ export class Inspector {
     const next = el('button', { type: 'button', 'aria-label': 'Next glyph', text: '→' }, nav);
     const close = el('button', { type: 'button', 'aria-label': 'Close', text: '×', class: 'close' }, nav);
     this.svg = svgEl('svg', { class: 'inspector-glyph', role: 'img' }, card);
+    this.takes = el('div', { class: 'inspector-takes', role: 'group', 'aria-label': 'Takes on this letter' }, card);
     this.facts = el('dl', { class: 'inspector-facts' }, card);
     prev.addEventListener('click', () => this.step(-1));
     next.addEventListener('click', () => this.step(1));
@@ -45,6 +48,7 @@ export class Inspector {
     const i = this.glyphs.findIndex((g) => g.char === char);
     if (i < 0) return;
     this.index = i;
+    this.take = 0;
     this.render();
     if (!this.dialog.open) this.dialog.showModal();
   }
@@ -52,12 +56,16 @@ export class Inspector {
   private step(d: number): void {
     if (!this.glyphs.length) return;
     this.index = (this.index + d + this.glyphs.length) % this.glyphs.length;
+    this.take = 0;
     this.render();
   }
 
   private render(): void {
     const g = this.glyphs[this.index];
     if (!g) return;
+    const all = [g.contours, ...(g.alternates ?? []).map((a) => a.contours)];
+    this.take = Math.min(this.take, all.length - 1);
+    const contours = all[this.take];
     const width = Math.max(1200, g.advance + 400);
     const x0 = (g.advance - width) / 2;
     this.svg.replaceChildren();
@@ -76,16 +84,28 @@ export class Inspector {
       t.textContent = name;
     }
     svgEl('rect', { x: 0, y: -TOP, width: g.advance, height: TOP - BOTTOM, class: 'advance' }, this.svg);
-    svgEl('path', { d: contoursToSvgD(g.contours), transform: 'scale(1 -1)', class: 'outline' }, this.svg);
+    svgEl('path', { d: contoursToSvgD(contours), transform: 'scale(1 -1)', class: 'outline' }, this.svg);
     const spine = g.strokes.map((s) => 'M' + s.map((p) => `${Math.round(p.x)} ${Math.round(-p.y)}`).join('L')).join('');
-    svgEl('path', { d: spine, class: 'spine' }, this.svg);
+    if (this.take === 0) svgEl('path', { d: spine, class: 'spine' }, this.svg);
+    this.takes.replaceChildren(
+      ...(all.length < 2 ? [] : all).map((c, i) => {
+        const b = el('button', { type: 'button', 'aria-pressed': String(i === this.take), 'aria-label': `Take ${i + 1}` });
+        const svg = svgEl('svg', { viewBox: `${x0} ${-TOP} ${width} ${TOP - BOTTOM}`, 'aria-hidden': 'true' }, b);
+        svgEl('path', { d: contoursToSvgD(c), transform: 'scale(1 -1)' }, svg);
+        b.addEventListener('click', () => {
+          this.take = i;
+          this.render();
+        });
+        return b;
+      }),
+    );
 
     this.title.textContent = '';
     this.title.append(el('span', { class: 'big-char', text: g.char }), el('span', { text: g.fromSketch ? ' drawn by you' : ` U+${g.unicode.toString(16).toUpperCase().padStart(4, '0')}` }));
-    const points = g.contours.reduce((s, c) => s + c.length, 0);
+    const points = contours.reduce((s, c) => s + c.length, 0);
     const facts: [string, string][] = [
       ['advance', `${g.advance} u`],
-      ['contours', String(g.contours.length)],
+      ['contours', String(contours.length)],
       ['points', String(points)],
       ['strokes', String(g.strokes.length)],
     ];

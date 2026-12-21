@@ -1,4 +1,5 @@
 import { anchor as a, type SketchDoc, type Anchor } from './model';
+import * as wild from './scribbles';
 
 export interface Preset {
   id: string;
@@ -28,7 +29,7 @@ function circle(id: string, cx: number, cy: number, rx: number, ry = rx): Sketch
   ]);
 }
 
-/** The sketch behind the "Vonts Quill" masthead font. */
+/** The sketch behind the "Vonts Quill" house font (small print). */
 export const QUILL: Preset = {
   id: 'quill',
   name: 'Quill',
@@ -60,6 +61,19 @@ export const SLAB: Preset = {
   },
 };
 
+/** Freehand scribbles, each drawn to one species' taste. */
+export const SCRIBBLES: Preset[] = [
+  { id: 'claws', name: 'Claws', weight: 78, doc: wild.claws() },
+  { id: 'spiral', name: 'Spiral', weight: 78, doc: wild.spiral() },
+  { id: 'rage', name: 'Rage', weight: 78, doc: wild.rage() },
+  { id: 'nest', name: 'Nest', weight: 78, doc: wild.nest() },
+  { id: 'swell', name: 'Swell', weight: 78, doc: wild.swell() },
+  { id: 'pulse', name: 'Pulse', weight: 78, doc: wild.pulse() },
+  { id: 'curls', name: 'Curls', weight: 64, doc: wild.curls() },
+  { id: 'hail', name: 'Hail', weight: 78, doc: wild.hail() },
+];
+
+/** Tidier pen-tool sketches. */
 export const PRESETS: Preset[] = [
   { id: 'loop', name: 'Loop', weight: 64, doc: { paths: [circle('o', 500, 510, 230, 250)] } },
   QUILL,

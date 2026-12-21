@@ -14,6 +14,10 @@ export interface GlyphData {
   strokes: Polyline[];
   /** true when this glyph is the user's own drawing rather than a generated one. */
   fromSketch?: boolean;
+  /** Other takes on the same letter, sharing its advance width. */
+  alternates?: Pick<GlyphData, 'contours'>[];
+  /** Contours already wind correctly and may overlap (non-zero fill); don't re-derive holes by nesting. */
+  overlaps?: boolean;
 }
 
 export const sideBearing = (style: Pick<StyleParams, 'weight'>): number => 40 + style.weight * 0.35;

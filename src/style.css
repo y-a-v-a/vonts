@@ -4,6 +4,11 @@
   font-display: swap;
 }
 @font-face {
+  font-family: 'Vonts Claw';
+  src: url('./assets/fonts/vonts-claw.otf') format('opentype');
+  font-display: swap;
+}
+@font-face {
   font-family: 'Vonts Slab';
   src: url('./assets/fonts/vonts-slab.otf') format('opentype');
   font-display: swap;
@@ -22,6 +27,7 @@
   --guide: #ece7dc;
   --shadow: 4px 4px 0 var(--ink);
   --radius: 14px;
+  --shout: 'Vonts Claw', ui-serif, Georgia, serif;
   --display: 'Vonts Quill', ui-serif, Georgia, serif;
   --slab: 'Vonts Slab', ui-monospace, monospace;
   --ui:
@@ -79,10 +85,19 @@ code {
 }
 .wordmark {
   margin: 0;
-  font: 400 clamp(84px, 16vw, 188px) / 0.95 var(--display);
-  letter-spacing: 0.01em;
+  font: 400 clamp(84px, 16vw, 190px) / 1.05 var(--shout);
   display: flex;
-  gap: 0.02em;
+}
+/* Some species drip, sway or ring far outside their own line. */
+.wordmark.live {
+  padding-bottom: 0.12em;
+  font-family: var(--live-font), var(--shout);
+}
+.wordmark span:nth-child(2) {
+  font-feature-settings: 'ss01';
+}
+.wordmark span:nth-child(4) {
+  font-feature-settings: 'ss02';
 }
 .wordmark span {
   display: inline-block;
@@ -241,11 +256,24 @@ button.primary:not(:disabled) {
   margin-top: 26px;
 }
 .presets {
+  display: grid;
+  gap: 10px;
+}
+.presets-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: 8px;
+}
+.presets-row.small .thumb {
+  width: 26px;
+  height: 26px;
+}
+.presets-row.small .preset {
+  padding: 2px 5px;
+  font-size: 10px;
+  box-shadow: 1px 1px 0 var(--ink);
 }
 .presets-label {
   color: var(--muted);
@@ -302,9 +330,20 @@ button.primary:not(:disabled) {
 .weight span {
   color: var(--muted);
 }
-.weight input {
-  width: 150px;
+.weight input,
+.feral input {
+  width: 120px;
   accent-color: var(--accent);
+}
+.feral span {
+  font-weight: 700;
+}
+.feral output {
+  font: 600 13px ui-monospace, monospace;
+  min-width: 9ch;
+}
+.toolbar.knobs {
+  gap: 10px 16px;
 }
 .toolbar .temperature {
   flex-wrap: wrap;
@@ -315,7 +354,7 @@ button.primary:not(:disabled) {
   color: var(--muted);
 }
 .temperature input {
-  width: 130px;
+  width: 110px;
   accent-color: var(--accent);
 }
 .temperature output {
@@ -384,6 +423,13 @@ button.primary:not(:disabled) {
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
+}
+.wet {
+  fill: var(--ink);
+  pointer-events: none;
+}
+.stroke.spine {
+  stroke-width: 1.5;
 }
 .stroke.selected {
   stroke-width: 5;
@@ -496,6 +542,59 @@ button.primary:not(:disabled) {
     transform: scale(0.6);
     opacity: 0;
   }
+}
+
+/* ------------------------------------------------------------ mutations */
+
+.mutations {
+  margin-top: 40px;
+}
+.litter {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+}
+.mutant {
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.mutant svg {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.9;
+  fill: currentColor;
+  stroke: none;
+  padding: 6px 8px 2px;
+}
+.mutant span {
+  width: 100%;
+  padding: 3px 0 4px;
+  border-top: 1.5px solid var(--line);
+}
+.mutant.empty svg {
+  opacity: 0;
+}
+.mutant.grown {
+  background: var(--sun);
+  color: #171512;
+}
+.mutant[data-species='auto'] {
+  background: var(--accent);
+  color: #171512;
+}
+.mutant[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+  transform: rotate(-1.6deg) scale(1.04);
+  box-shadow: 4px 4px 0 var(--accent);
+}
+.mutant[aria-pressed='true'] span {
+  border-color: var(--paper);
 }
 
 /* ------------------------------------------------------------ glyphs */
@@ -616,23 +715,27 @@ button.primary:not(:disabled) {
 .specimen-section {
   margin-top: 48px;
 }
+/* Laid out like a comics page: gutters, hard frames, one splash panel. */
 .waterfall {
-  background: var(--panel);
-  border: 2px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: 6px 6px 0 var(--ink);
-  padding: 22px 26px;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 10px;
   font-family: var(--live-font, var(--ui)), var(--ui);
-  overflow: hidden;
 }
 .waterfall p {
   margin: 0;
   outline: none;
   overflow-wrap: anywhere;
 }
-.waterfall [contenteditable]:focus {
-  background: color-mix(in srgb, var(--sun) 35%, transparent);
-  border-radius: 6px;
+.panel {
+  border: 2px solid var(--line);
+  background: var(--panel);
+  padding: 20px 24px;
+  overflow: hidden;
+  min-width: 0;
+}
+.panel:focus {
+  box-shadow: inset 0 0 0 5px var(--accent);
 }
 .waterfall:not([data-live-font]) > :not(.empty-note) {
   display: none;
@@ -641,47 +744,77 @@ button.primary:not(:disabled) {
   display: none;
 }
 .empty-note {
+  grid-column: 1 / -1;
   color: var(--muted);
   font-family: var(--ui);
   text-align: center;
-  padding: 30px 0;
+  padding: 50px 0;
+  border: 2px dashed var(--muted);
+  border-radius: var(--radius);
 }
 .w1 {
-  font-size: clamp(56px, 11vw, 132px);
-  line-height: 1.1;
-}
-.w2 {
-  font-size: clamp(28px, 4.6vw, 54px);
-  line-height: 1.2;
-  margin-top: 6px !important;
-}
-.w3 {
-  font-size: 22px;
-  line-height: 1.45;
-  margin-top: 14px !important;
-  color: var(--muted);
-}
-.w-poster {
-  margin-top: 22px;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 18px;
-  align-items: center;
-  border-top: 1.5px dashed var(--soft);
-  padding-top: 18px;
+  grid-column: 1 / -1;
+  background: #171512;
+  color: #fffdf8;
+  font-size: 200px;
+  line-height: 1.22;
 }
 .w4 {
-  font-size: clamp(44px, 8vw, 96px);
-  line-height: 1;
-  background: var(--ink);
-  color: var(--paper);
-  padding: 10px 18px 4px;
-  border-radius: 10px;
-  transform: rotate(-2deg);
+  grid-column: span 7;
+  background: var(--accent);
+  color: #171512;
+  font-size: 120px;
+  line-height: 1.2;
 }
 .w5 {
-  font-size: 18px;
-  line-height: 1.5;
+  grid-column: span 5;
+  background: var(--sun);
+  color: #171512;
+  font-size: 100px;
+  line-height: 1.2;
+}
+.w4,
+.w5 {
+  min-height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.w2 {
+  grid-column: span 5;
+  font-size: clamp(34px, 4.4vw, 54px);
+  line-height: 1.18;
+}
+.w3 {
+  grid-column: span 7;
+  font-size: 30px;
+  line-height: 1.35;
+}
+
+/* Line boil: the whole text flicks between the takes baked into the font. */
+@keyframes boil {
+  0% {
+    font-feature-settings: normal;
+  }
+  33% {
+    font-feature-settings:
+      'calt' 0,
+      'ss01' 1;
+  }
+  66% {
+    font-feature-settings:
+      'calt' 0,
+      'ss02' 1;
+  }
+}
+.waterfall.boil .panel {
+  animation: boil 0.42s step-end infinite;
+}
+.waterfall.boil .w4 {
+  animation-delay: -0.14s;
+}
+.waterfall.boil .w3 {
+  animation-duration: 0.6s;
 }
 
 /* ------------------------------------------------------------ inspector */
@@ -757,6 +890,23 @@ button.primary:not(:disabled) {
   stroke-dasharray: 18 10;
   stroke-linecap: round;
 }
+.inspector-takes {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.inspector-takes:not(:empty) {
+  margin-top: 10px;
+}
+.inspector-takes button {
+  padding: 2px;
+}
+.inspector-takes svg {
+  width: 76px;
+  height: 60px;
+  fill: currentColor;
+  stroke: none;
+}
 .inspector-facts {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -819,12 +969,29 @@ kbd {
   .step {
     font-size: 28px;
   }
-  .temperature input,
-  .weight input {
-    width: 120px;
+  .toolbar.knobs {
+    width: 100%;
   }
-  .w-poster {
-    grid-template-columns: 1fr;
+  .knobs .group {
+    display: grid;
+    grid-template-columns: 11ch 1fr 10ch;
+    width: 100%;
+  }
+  .knobs .group input {
+    width: 100%;
+  }
+  .knobs #reroll {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+  .litter {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+  .panel,
+  .panel.w1 {
+    grid-column: 1 / -1;
+    padding: 14px 16px;
   }
   .credit {
     transform: none;

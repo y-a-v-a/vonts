@@ -11,12 +11,15 @@ import {
   cloneDoc,
 } from './model';
 import { distToSegment } from '../geometry/vec';
+import { fitFreehand, type Sample } from './freehand';
 
-export type Tool = 'pen' | 'select';
+export type Tool = 'scribble' | 'pen' | 'select';
 
 export interface Modifiers {
   alt?: boolean;
   shift?: boolean;
+  /** Freehand input behind this event: every sample since the last one, with timing and pressure. */
+  trail?: Sample[];
 }
 
 export interface Selection {
@@ -41,7 +44,8 @@ export interface ToolCallbacks {
 const DRAG_THRESHOLD = 3;
 
 /**
- * Minimal Illustrator-style path tools operating on a SketchDoc:
+ * Drawing tools operating on a SketchDoc:
+ *  - Scribble: freehand; each stroke is fitted with Béziers when the pointer lifts.
  *  - Pen: click = corner anchor, click-drag = smooth anchor, click first anchor = close,
  *    click last anchor = retract its out-handle, Enter/Esc = finish, click an open end = continue.
  *  - Select (direct selection): drag anchors, handles or whole paths; Alt-click an anchor toggles
@@ -53,6 +57,8 @@ export class ToolController {
   activePath: number | null = null;
   selection: Selection | null = null;
   hover: Vec | null = null;
+  /** The freehand stroke in progress. */
+  trail: Sample[] | null = null;
   private drag: Drag | null = null;
 
   constructor(
@@ -69,6 +75,7 @@ export class ToolController {
     this.activePath = null;
     this.selection = null;
     this.drag = null;
+    this.trail = null;
     this.changed();
   }
 
@@ -81,17 +88,22 @@ export class ToolController {
   }
 
   get isDragging(): boolean {
-    return this.drag !== null;
+    return this.drag !== null || this.trail !== null;
   }
 
   pointerDown(p: Vec, mods: Modifiers = {}): void {
-    if (this.tool === 'pen') this.penDown(p);
+    if (this.tool === 'scribble') this.trail = mods.trail?.slice() ?? [{ ...p, t: 0 }];
+    else if (this.tool === 'pen') this.penDown(p);
     else this.selectDown(p, mods);
     this.changed();
   }
 
   pointerMove(p: Vec, mods: Modifiers = {}): void {
     this.hover = p;
+    if (this.trail) {
+      const last = this.trail[this.trail.length - 1];
+      this.trail.push(...(mods.trail ?? [{ ...p, t: last.t + 8 }]));
+    }
     const d = this.drag;
     if (d) {
       if (d.kind === 'shape') this.shapeAnchor(d, p, mods);
@@ -111,6 +123,11 @@ export class ToolController {
   }
 
   pointerUp(_p?: Vec): void {
+    if (this.trail) {
+      const anchors = fitFreehand(this.trail, Math.max(5, this.hitRadius * 0.35));
+      this.trail = null;
+      if (anchors.length > 1) this.doc.paths.push({ id: newId(), anchors, closed: false });
+    }
     const d = this.drag;
     this.drag = null;
     if (d?.kind === 'anchor' && d.alt && !d.moved) this.toggleSmooth(d.pathIndex, d.anchorIndex);
@@ -138,6 +155,10 @@ export class ToolController {
       case 'Delete':
       case 'Backspace':
         return this.deleteSelection();
+      case 'b':
+      case 'B':
+        this.setTool('scribble');
+        return true;
       case 'p':
       case 'P':
         this.setTool('pen');
@@ -166,6 +187,7 @@ export class ToolController {
     this.activePath = null;
     this.selection = null;
     this.drag = null;
+    this.trail = null;
     this.commit();
   }
 

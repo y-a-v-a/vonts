@@ -7,8 +7,11 @@ import { GlyphGrid } from './ui/glyphGrid';
 import { Inspector } from './ui/inspector';
 import { LiveFont } from './ui/liveFont';
 import { sketchThumb } from './ui/thumb';
-import { PRESETS, QUILL, type Preset } from './sketch/presets';
-import quillUrl from './assets/fonts/vonts-quill.otf?url';
+import { PRESETS, SCRIBBLES, type Preset } from './sketch/presets';
+import { SPECIES_INFO, type SpeciesChoice } from './feral/catalog';
+import { LitterStrip } from './ui/litter';
+import { fillText, fitText } from './ui/fit';
+import clawUrl from './assets/fonts/vonts-claw.otf?url';
 import slabUrl from './assets/fonts/vonts-slab.otf?url';
 import { IdleTimer } from './idle';
 import { Engine } from './engine';
@@ -36,6 +39,12 @@ const weightOut = $<HTMLOutputElement>('#weight-value');
 const exportBtn = $<HTMLButtonElement>('#export');
 const temperatureEl = $<HTMLInputElement>('#temperature');
 const temperatureOut = $<HTMLOutputElement>('#temperature-value');
+const feralEl = $<HTMLInputElement>('#feral');
+const feralOut = $<HTMLOutputElement>('#feral-value');
+const blurbEl = $<HTMLElement>('#species-blurb');
+const boilBtn = $<HTMLButtonElement>('#boil');
+const wordmarkEl = $<HTMLElement>('.wordmark');
+const waterfallEl = $<HTMLElement>('#waterfall');
 const rerollBtn = $<HTMLButtonElement>('#reroll');
 const familyEl = $<HTMLInputElement>('#family');
 const undoBtn = $<HTMLButtonElement>('#undo');
@@ -46,16 +55,23 @@ const history = new History(emptyDoc());
 const engine = new Engine();
 const inspector = new Inspector($<HTMLDialogElement>('#inspector'));
 const grid = new GlyphGrid(gridEl, (ch) => inspector.open(ch));
-const liveFont = new LiveFont($<HTMLElement>('#waterfall'));
+const litter = new LitterStrip($<HTMLElement>('#litter'), (id) => pickSpecies(id));
+const liveFont = new LiveFont(waterfallEl, document.documentElement);
 const padHint = $<HTMLElement>('#pad-hint');
+/** What the house font on the masthead was grown from. */
+const CLAWS = SCRIBBLES.find((p) => p.id === 'claws')!.doc;
 let latest: GenerationResult | null = null;
-/** Sampling seed for temperature > 0; Reroll picks a new one. */
+/** Sampling seed; Reroll picks a new one. */
 let seed = 1;
+let species: SpeciesChoice = 'auto';
 /** The drawing changed since the glyphs on screen were generated. */
 let dirty = false;
 
 const tools = new ToolController(emptyDoc(), 14, {
-  onChange: () => view.requestRender(),
+  onChange: () => {
+    view.requestRender();
+    syncHint();
+  },
   onCommit: (doc) => {
     if (history.push(doc)) docChanged();
     else if (dirty && !isDocEmpty(doc)) idle.poke();
@@ -65,9 +81,14 @@ const tools = new ToolController(emptyDoc(), 14, {
 const view = new SketchView(padEl, tools);
 const idle = new IdleTimer(IDLE_MS, () => void run());
 
+/** The invitation leaves as soon as the pen touches down. */
+function syncHint(): void {
+  padHint.classList.toggle('gone', tools.trail !== null || tools.doc.paths.length > 0);
+}
+
 function docChanged(): void {
   dirty = true;
-  padHint.classList.toggle('gone', !isDocEmpty(tools.doc));
+  syncHint();
   if (isDocEmpty(tools.doc)) {
     idle.hold();
     showEmpty();
@@ -82,10 +103,13 @@ function showEmpty(): void {
   dirty = false;
   grid.clear();
   liveFont.clear();
+  litter.clear();
+  showBlurb(null);
+  dressWordmark(false);
   traitsEl.replaceChildren();
   predictionEl.textContent = '';
   exportBtn.disabled = true;
-  setStatus('Draw something with the pen: a letter, a mark, a squiggle.');
+  setStatus('Scribble something: a letter, a knot, a tantrum.');
 }
 
 function setStatus(text: string): void {
@@ -107,7 +131,61 @@ function temperature(): number {
 function syncTemperature(): void {
   const t = temperature();
   temperatureOut.textContent = t > 0 ? `${t.toFixed(2)} ${temperatureLevel(t)}` : 'exact';
-  rerollBtn.disabled = t === 0;
+  const f = feral();
+  feralOut.textContent = f === 0 ? 'tame' : `${Math.round(f * 100)}${f > 0.88 ? ' rabid' : ''}`;
+  rerollBtn.disabled = t === 0 && f === 0;
+}
+
+function feral(): number {
+  return Number(feralEl.value) / 100;
+}
+
+function options() {
+  return { weight: weight(), temperature: temperature(), seed, feral: feral(), species };
+}
+
+const BLURB_IDLE = 'One scribble, thirteen species. Auto lets the drawing decide.';
+
+function showBlurb(r: GenerationResult | null): void {
+  if (!r) blurbEl.textContent = BLURB_IDLE;
+  else if (!r.species) blurbEl.textContent = 'Feral is at 0, so these letters only measured your drawing. Pick a species or push the slider to let it loose.';
+  else if (r.species === 'chimera') blurbEl.textContent = 'Every letter, and every take of every letter, grew into something else.';
+  else {
+    const { name, blurb } = SPECIES_INFO[r.species];
+    blurbEl.replaceChildren(species === 'auto' ? 'Your scribble grew into ' : '', el('b', { text: name }), `. ${blurb}`);
+  }
+}
+
+/** The masthead wears whatever was grown last. */
+function dressWordmark(live: boolean): void {
+  wordmarkEl.classList.toggle('live', live);
+  $<HTMLElement>('#credit-text').hidden = live;
+  $<HTMLElement>('#credit-live').hidden = !live;
+  $<HTMLElement>('#credit-thumb').replaceChildren(sketchThumb(live ? tools.doc : CLAWS));
+  wordmarkEl.style.fontSize = '';
+  if (!live) return;
+  const width = wordmarkEl.getBoundingClientRect().width;
+  const room = Math.min(1180, document.documentElement.clientWidth - 48);
+  const size = parseFloat(getComputedStyle(wordmarkEl).fontSize);
+  if (width > 0) wordmarkEl.style.fontSize = `${Math.min(190, (size * room) / width)}px`;
+}
+
+function fitPanels(): void {
+  if (!latest) return;
+  for (const [sel, min, max] of [['.w1', 60, 420], ['.w4', 40, 300], ['.w5', 40, 260]] as const) fitText($<HTMLElement>(sel), min, max);
+  // The two text panels share a row: the small print grows until it fills the space the other one takes.
+  const small = $<HTMLElement>('.w3');
+  small.style.fontSize = '';
+  if (small.offsetTop === $<HTMLElement>('.w2').offsetTop) fillText(small, 22, 64);
+}
+
+function pickSpecies(id: SpeciesChoice): void {
+  species = id;
+  // Choosing a species is asking for one: don't leave the letters tame.
+  if (feral() === 0) feralEl.value = '80';
+  syncTemperature();
+  litter.select(species, latest?.species ?? null);
+  if (!isDocEmpty(tools.doc)) idle.flush();
 }
 
 async function run(): Promise<void> {
@@ -116,7 +194,7 @@ async function run(): Promise<void> {
   gridEl.classList.add('busy');
   setStatus('Generating…');
   try {
-    const result = await engine.generate(doc, weight(), temperature(), seed);
+    const result = await engine.generate(doc, options());
     if (!result) return; // superseded by a newer request
     latest = result;
     dirty = false;
@@ -124,17 +202,31 @@ async function run(): Promise<void> {
     inspector.update(result.glyphs, result.style.xHeight);
     showResult(result);
     exportBtn.disabled = false;
-    setStatus(`Generated ${result.glyphs.length} glyphs in ${Math.round(result.ms)} ms.`);
-    await liveFont.install(result.glyphs, familyName());
+    const takes = 1 + (result.glyphs[0].alternates?.length ?? 0);
+    setStatus(`Generated ${result.glyphs.length} glyphs${takes > 1 ? `, ${takes} takes on each,` : ''} in ${Math.round(result.ms)} ms.`);
+    void showLitter(doc);
+    await liveFont.install(result.glyphs, { familyName: familyName(), space: result.space });
     if (latest !== result) {
       if (!latest) liveFont.clear();
       return;
     }
+    dressWordmark(true);
+    fitPanels();
     document.body.dataset.generated = String(Number(document.body.dataset.generated ?? 0) + 1);
   } catch (err) {
     setStatus(`Generation failed: ${err instanceof Error ? err.message : String(err)}`);
   } finally {
     gridEl.classList.remove('busy');
+  }
+}
+
+async function showLitter(doc: SketchDoc): Promise<void> {
+  const grown = latest?.species ?? null;
+  try {
+    const specimens = await engine.litter(doc, { ...options(), text: 'Rg' });
+    if (specimens && latest) litter.update(specimens, species === 'auto' ? grown : null);
+  } catch (err) {
+    console.warn('No species previews:', err);
   }
 }
 
@@ -151,22 +243,38 @@ function showResult(r: GenerationResult): void {
       ` (${pct(best.p)}): your drawing fills that slot, the rest follow its lead.` +
         (rest.length ? ` Also: ${rest.map((p) => `${p.char} ${pct(p.p)}`).join(', ')}.` : ''),
     );
+  else if (best && r.species)
+    predictionEl.textContent =
+      best.p >= 0.8
+        ? `The network swears this is a “${best.char}” (${pct(best.p)}). It is not drawn like one. Good. It goes in raw.`
+        : `No letter I know (nearest guess: ${best.char}, ${pct(best.p)}). Good. It goes in raw.`;
   else if (best)
     predictionEl.textContent = `Not sure which character this is (${r.predictions.map((p) => `${p.char} ${pct(p.p)}`).join(' · ')}), so it's treated as a pure style sample.`;
 
+  showBlurb(r);
+  litter.select(species, r.species);
+
   const s = r.style;
   const bowls = s.facets ? `${s.facets}-sided` : s.roundness < 1.7 ? 'pointed' : s.roundness > 2.8 ? 'squarish' : 'round';
-  const traits: [string, string][] = [
+  const traits: [string, string][] = [];
+  if (r.vitals)
+    traits.push(
+      ['entropy', `${r.vitals.entropy.toFixed(2)} bits/turn`],
+      ['chaos', pct(r.vitals.chaos)],
+      ['crossings', String(r.vitals.crossings)],
+      ['coils', r.vitals.coil.toFixed(1)],
+    );
+  traits.push(
     ['bowls', s.facets ? bowls : `${bowls} (n=${s.roundness.toFixed(1)})`],
     ['pen', s.nibShape === 'square' ? 'chisel' : 'round'],
     ['contrast', s.contrast > 0.02 ? `${pct(s.contrast)} at ${Math.round(s.nibAngle)}°` : 'none'],
     ['slant', `${Math.round(s.slant)}°`],
-    ['terminals', s.terminal],
+    ...(r.vitals ? [] : ([['terminals', s.terminal]] as [string, string][])),
     ['wobble', s.jitter > 0.5 ? s.jitter.toFixed(0) : 'none'],
     ['width', `×${s.widthFactor.toFixed(2)}`],
     ['x-height', String(s.xHeight)],
     ['waist', pct(s.waist)],
-  ];
+  );
   if (r.temperature > 0) traits.push(['temperature', `${temperatureLevel(r.temperature)} ${r.temperature.toFixed(2)} · #${r.seed}`]);
   traitsEl.replaceChildren(
     ...traits.map(([k, v]) => {
@@ -214,31 +322,48 @@ redoBtn.addEventListener('click', redo);
 $<HTMLButtonElement>('#clear').addEventListener('click', () => tools.clear());
 $<HTMLButtonElement>('#generate').addEventListener('click', () => idle.flush());
 
-let temperatureTimer: ReturnType<typeof setTimeout> | undefined;
-temperatureEl.addEventListener('input', () => {
-  syncTemperature();
+let sliderTimer: ReturnType<typeof setTimeout> | undefined;
+function sliderMoved(): void {
   if (isDocEmpty(tools.doc)) return;
-  clearTimeout(temperatureTimer);
-  temperatureTimer = setTimeout(() => void run(), 120);
-});
+  clearTimeout(sliderTimer);
+  sliderTimer = setTimeout(() => void run(), 120);
+}
+for (const slider of [temperatureEl, feralEl])
+  slider.addEventListener('input', () => {
+    syncTemperature();
+    sliderMoved();
+  });
 rerollBtn.addEventListener('click', () => {
   seed = (Math.random() * 0xffffffff) >>> 0 || 1;
   if (!isDocEmpty(tools.doc)) void run();
 });
 
-let weightTimer: ReturnType<typeof setTimeout> | undefined;
 weightEl.addEventListener('input', () => {
   weightOut.textContent = weightEl.value;
-  if (isDocEmpty(tools.doc)) return;
-  clearTimeout(weightTimer);
-  weightTimer = setTimeout(() => void run(), 120);
+  sliderMoved();
+});
+
+boilBtn.addEventListener('click', () => {
+  const on = !waterfallEl.classList.contains('boil');
+  waterfallEl.classList.toggle('boil', on);
+  boilBtn.setAttribute('aria-pressed', String(on));
+});
+for (const panel of waterfallEl.querySelectorAll<HTMLElement>('.w1, .w4, .w5')) panel.addEventListener('input', fitPanels);
+let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (!latest) return;
+    dressWordmark(true);
+    fitPanels();
+  }, 150);
 });
 
 exportBtn.addEventListener('click', async () => {
   if (!latest) return;
   const { fontToArrayBuffer, fontFileName } = await import('./export/otf');
   const family = familyName();
-  const blob = new Blob([fontToArrayBuffer(latest.glyphs, { familyName: family })], { type: 'font/otf' });
+  const blob = new Blob([fontToArrayBuffer(latest.glyphs, { familyName: family, space: latest.space })], { type: 'font/otf' });
   const url = URL.createObjectURL(blob);
   const a = el('a', { href: url, download: fontFileName(family) });
   document.body.append(a);
@@ -284,17 +409,21 @@ function loadPreset(p: Preset): void {
   idle.flush();
 }
 
-const presetsEl = $<HTMLElement>('#presets');
-for (const p of PRESETS) {
-  const b = el('button', { type: 'button', class: 'preset', 'data-preset': p.id, title: `Load the “${p.name}” sketch` }, presetsEl);
-  b.append(sketchThumb(p.doc), p.name);
-  b.addEventListener('click', () => loadPreset(p));
+for (const [row, list] of [['scribbles', SCRIBBLES], ['tidy', PRESETS]] as const) {
+  const rowEl = $<HTMLElement>(`[data-row="${row}"]`);
+  for (const p of list) {
+    const b = el('button', { type: 'button', class: 'preset', 'data-preset': p.id, title: `Load the “${p.name}” sketch` }, rowEl);
+    b.append(sketchThumb(p.doc), p.name);
+    b.addEventListener('click', () => loadPreset(p));
+  }
 }
 
-$<HTMLElement>('#credit-thumb').append(sketchThumb(QUILL.doc));
-$<HTMLAnchorElement>('#quill-download').href = quillUrl;
+$<HTMLElement>('#credit-thumb').append(sketchThumb(CLAWS));
+$<HTMLAnchorElement>('#claw-download').href = clawUrl;
 $<HTMLAnchorElement>('#slab-download').href = slabUrl;
 
+tools.setTool('scribble');
+litter.select(species);
 syncButtons();
 syncTemperature();
 
@@ -308,6 +437,7 @@ declare global {
       generateNow(): void;
       loadPreset(id: string): void;
       setTemperature(t: number, seed?: number): void;
+      setFeral(f: number, species?: SpeciesChoice): void;
     };
   }
 }
@@ -330,8 +460,15 @@ window.vonts = {
     syncTemperature();
     if (!isDocEmpty(tools.doc)) idle.flush();
   },
+  setFeral(f: number, id: SpeciesChoice = species) {
+    feralEl.value = String(Math.round(Math.max(0, Math.min(1, f)) * 100));
+    species = id;
+    litter.select(species, latest?.species ?? null);
+    syncTemperature();
+    if (!isDocEmpty(tools.doc)) idle.flush();
+  },
   loadPreset(id: string) {
-    const p = PRESETS.find((x) => x.id === id);
+    const p = [...SCRIBBLES, ...PRESETS].find((x) => x.id === id);
     if (!p) throw new Error(`Unknown preset ${id}`);
     loadPreset(p);
   },

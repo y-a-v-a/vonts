@@ -2,7 +2,7 @@
   "name": "vonts",
   "version": "0.1.0",
   "private": true,
-  "description": "Sketch one glyph, get a 62-character typeface. Pen-tool sketch pad + procedural glyph generator + tiny in-browser classifier + OTF export.",
+  "description": "Scribble something, get a typeface grown from it. Sketch pad + thirteen procedural mutations + tiny in-browser classifier + OTF export with contextual alternates.",
   "type": "module",
   "engines": {
     "node": ">=20"
