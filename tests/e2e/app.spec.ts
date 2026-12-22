@@ -416,21 +416,21 @@ test('boil flicks the specimen between takes', async ({ page }) => {
   const boil = page.getByRole('button', { name: 'Boil' });
   await boil.click();
   await expect(boil).toHaveAttribute('aria-pressed', 'true');
-  const width = () => page.locator('.w1').evaluate((el) => {
-    const r = document.createRange();
-    r.selectNodeContents(el);
-    return Math.round(r.getBoundingClientRect().width);
+  // Look at every frame: the loop takes 0.42 s, so looking now and then can keep missing the same take.
+  const { settings, widths } = await page.locator('.w1').evaluate(async (el) => {
+    const settings = new Set<string>();
+    const widths = new Set<number>();
+    const text = document.createRange();
+    text.selectNodeContents(el);
+    for (const start = performance.now(); performance.now() - start < 1500; ) {
+      await new Promise(requestAnimationFrame);
+      settings.add(getComputedStyle(el).fontFeatureSettings);
+      widths.add(Math.round(text.getBoundingClientRect().width));
+    }
+    return { settings: [...settings], widths: [...widths] };
   });
-  const settings = new Set<string>();
-  const widths = new Set<number>();
-  await expect
-    .poll(async () => {
-      settings.add(await page.locator('.w1').evaluate((el) => getComputedStyle(el).fontFeatureSettings));
-      widths.add(await width());
-      return settings.size;
-    })
-    .toBe(3);
-  expect(widths.size).toBe(1); // takes share one advance width, so the text never jumps
+  expect(settings).toHaveLength(3);
+  expect(widths).toHaveLength(1); // takes share one advance width, so the text never jumps
   await boil.click();
   await expect(page.locator('#waterfall')).not.toHaveClass(/boil/);
 });
