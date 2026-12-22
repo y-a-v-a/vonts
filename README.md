@@ -223,6 +223,7 @@ npm run build        # static site in dist/
 npm run train:model  # retrain the classifier (~2 min), writes src/classifier/weights.json
 npm run build:fonts  # regenerate the house fonts (Vonts Claw / Slab / Quill) from their preset sketches
 npm run screenshots  # rebuild and recapture screenshots/
+npm run film         # render the promo video (~1 min, needs ffmpeg), writes film/out/vonts-film.mp4
 ```
 
 Playwright normally downloads its own Chromium (`npx playwright install chromium`). To use one you already have, set `CHROMIUM_PATH`; the e2e tests and the screenshot scripts respect it.
@@ -238,6 +239,18 @@ node scripts/svg-to-png.mjs sheet.svg sheet.png
 In the browser console, `window.vonts` exposes `loadSketch(doc)`, `loadPreset(id)`, `setTemperature(t, seed?)`, `setFeral(f, species?)`, `sketch`, `result` and `generateNow()`.
 
 Run `npm run train:model` again whenever you change the skeletons, so the classifier keeps matching them. Also run `npm run build:fonts` so the house fonts pick up the change.
+
+### The film
+
+`npm run film` renders a vertical video (1080×1920, 26 seconds, with sound) that shows off vonts. It is not a screen recording: `film/film.ts` runs the real dish, mold and letters and draws every frame as a pure function of time. `film/soundtrack.ts` synthesizes the music, so there is no license to worry about.
+
+The words, colors and timing are in `film/screenplay.ts`. The picture and the sound both read it, so they stay in sync. To try out a change, render only a few moments, given in seconds:
+
+```sh
+npm run film -- 14.7 21.5   # film/out/still-14.7.png and still-21.5.png
+```
+
+You need [ffmpeg](https://ffmpeg.org): `brew install ffmpeg` or `sudo apt install ffmpeg`.
 
 ### Project layout
 
@@ -257,7 +270,8 @@ src/
   idle.ts       the 3-second idle trigger
 tests/unit/     Vitest: geometry, tools, features, glyphs, outlines, classifier, generator, OTF, presets, freehand fitting, genome and species, alternates, cultures, outbreaks
 tests/e2e/      Playwright: drawing, touch, idle generation, incubation, contamination, recognition, export, weight, undo, select, presets, inspector, house fonts, scribbling, species, boil, alternates
-scripts/        classifier training, house fonts, screenshots, contact sheets
+scripts/        classifier training, house fonts, screenshots, contact sheets, film
+film/           the promo video: screenplay, stage, soundtrack
 screenshots/    README screenshots
 ```
 

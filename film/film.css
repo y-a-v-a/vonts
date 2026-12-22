@@ -1,0 +1,22 @@
+*, *::before, *::after { transition: none !important; animation: none !important; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; }
+#stage { position: absolute; inset: 0; width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+.cam, .scene { position: absolute; inset: 0; transform-origin: 50% 50%; }
+.scene { overflow: visible; }
+.paper { position: absolute; inset: -80px; background-color: var(--paper); background-image: radial-gradient(var(--dot) 3px, transparent 3.2px); background-size: 48px 48px; }
+.head { position: absolute; left: 0; right: 0; text-align: center; font: 400 150px/1 var(--slab); color: var(--ink); white-space: nowrap; }
+.word { position: absolute; white-space: nowrap; line-height: 1; transform-origin: 50% 50%; }
+.plate { position: absolute; overflow: visible; }
+.panel3 { position: absolute; left: -60px; width: 1200px; border: 12px solid #171512; overflow: hidden; }
+.tag { position: absolute; background: var(--tape); color: #171512; text-align: center; white-space: nowrap; padding: 22px 64px 20px;
+  clip-path: polygon(0 0, 2% 12%, 0.6% 25%, 2.4% 38%, 0.6% 52%, 1.8% 66%, 0 80%, 2% 100%, 98.6% 100%, 100% 86%, 98% 72%, 100% 58%, 98% 44%, 99.4% 30%, 98% 14%, 100% 0); }
+.count { position: absolute; left: 770px; top: 1330px; width: 250px; height: 250px; border-radius: 50%; background: var(--accent); border: 10px solid var(--ink); box-shadow: 12px 12px 0 var(--ink); display: grid; place-items: center; font: 400 170px/1 var(--slab); color: #171512; }
+.cells { position: absolute; left: -6px; top: -6px; width: 1092px; height: 1932px; display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(9, 1fr); background: #171512; gap: 8px; padding: 8px; }
+.cells div { background: var(--panel); display: grid; place-items: center; font-size: 132px; line-height: 1; overflow: hidden; color: #171512; }
+.card { position: absolute; background: var(--panel); border: 10px solid var(--ink); border-radius: 36px; box-shadow: 18px 18px 0 var(--ink); }
+.track { position: absolute; height: 26px; border-radius: 13px; background: #171512; }
+.fill { position: absolute; height: 26px; border-radius: 13px; background: var(--accent); }
+.knob { position: absolute; width: 92px; height: 92px; border-radius: 50%; background: var(--accent); border: 9px solid #171512; }
+.val { position: absolute; font: 400 120px/1 var(--slab); }
+.mold { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; overflow: visible; }
+.url { position: absolute; left: 0; right: 0; text-align: center; font: 800 62px/1 'Inter Display', Inter, sans-serif; letter-spacing: -0.01em; }
