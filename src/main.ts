@@ -144,7 +144,7 @@ function options() {
   return { weight: weight(), temperature: temperature(), seed, feral: feral(), species };
 }
 
-const BLURB_IDLE = 'One scribble, thirteen species. Auto lets the drawing decide.';
+const BLURB_IDLE = 'One scribble, fourteen species. Auto lets the drawing decide.';
 
 function showBlurb(r: GenerationResult | null): void {
   if (!r) blurbEl.textContent = BLURB_IDLE;

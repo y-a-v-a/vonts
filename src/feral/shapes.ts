@@ -27,6 +27,7 @@ function boolean(kind: number, a: Polyline[], b: Polyline[], fill = NONZERO): Sh
 export const union = (...sets: Polyline[][]): Shape => boolean(ClipperLib.ClipType.ctUnion, sets.flat(), []);
 export const intersect = (a: Shape, b: Polyline[]): Shape => boolean(ClipperLib.ClipType.ctIntersection, a, b);
 export const xor = (a: Shape, b: Polyline[]): Shape => boolean(ClipperLib.ClipType.ctXor, a, b);
+export const subtract = (a: Shape, b: Polyline[]): Shape => boolean(ClipperLib.ClipType.ctDifference, a, b);
 /** Nested contours to alternating solid / void bands. */
 export const evenOdd = (contours: Polyline[]): Shape => boolean(ClipperLib.ClipType.ctUnion, contours, [], EVENODD);
 

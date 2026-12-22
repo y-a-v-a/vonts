@@ -21,10 +21,12 @@ export function affinities(g: Genome): Record<SpeciesId, number> {
     signal: smooth * near(g.crossings, 0, 0, 2) * near(g.coil, 0.4, 2, 0.8) * near(g.aspect, 1.7, many, 0.5),
     echo: smooth * near(g.entropy, 0, 0.9, 0.6) * near(g.coil, 0.7, 1.3, 0.5) * near(g.strokes, 1, 2, 2),
     melt: smooth * near(g.aspect, 0, 0.6, 0.35) * near(g.coil, 0, 2, 1.5) * 0.95,
-    fur: near(g.strokes, 2, 9, 2) * near(g.crossings, 1, 9, 2) * 0.9,
+    fur: near(g.strokes, 2, 9, 2) * near(g.crossings, 1, 9, 2) * near(g.coil, 0, 1.5, 2) * 0.9,
     web: near(g.angular, 0.35, 1, 0.3) * near(g.crossings, 0, 1, 3) * near(g.coil, 0.6, 1.2, 0.6) * near(g.strokes, 1, 1, 2) * 0.95,
     swarm: near(g.strokes, 7, many, 3),
     benday: near(g.entropy, 0, 0.6, 1) * near(g.coil, 0, 0.4, 0.6) * 0.6 + 0.05,
+    // Rubbing back and forth from several sides is how you streak a Petri dish.
+    mold: near(g.strokes, 3, 7, 1.5) * near(g.coil, 1.5, many, 1),
   };
 }
 
@@ -39,7 +41,7 @@ export function rankSpecies(g: Genome, seed: number, luck = 0.16): SpeciesId[] {
 
 /**
  * Which species a letter grows into. In a rabid font (0..1) some letters catch the runner-up
- * species; in a chimera every letter, and every alternate, is on its own.
+ * species, or mold, which gets everywhere; in a chimera every letter, and every alternate, is on its own.
  */
 export function speciesFor(char: string, variant: number, ranked: SpeciesId[], chimera: boolean, rabid: number, seed: number): SpeciesId {
   const rand = rng((seed ^ Math.imul(char.codePointAt(0)! + 1 + variant * 977, 0x85ebca6b)) >>> 0);
@@ -48,5 +50,6 @@ export function speciesFor(char: string, variant: number, ranked: SpeciesId[], c
   if (chimera) return loners[Math.floor(rand() * loners.length)];
   const [host] = ranked;
   if (host === 'signal' || rand() >= 0.4 * rabid) return host;
+  if (host !== 'mold' && rand() < 0.35) return 'mold';
   return loners[rand() < 0.65 ? 1 : 2];
 }

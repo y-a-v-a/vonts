@@ -2,7 +2,7 @@
   "name": "vonts",
   "version": "0.1.0",
   "private": true,
-  "description": "Scribble something, get a typeface grown from it. Sketch pad + thirteen procedural mutations + tiny in-browser classifier + OTF export with contextual alternates.",
+  "description": "Scribble something, get a typeface grown from it. Sketch pad + fourteen procedural mutations + tiny in-browser classifier + OTF export with contextual alternates.",
   "type": "module",
   "engines": {
     "node": ">=20"

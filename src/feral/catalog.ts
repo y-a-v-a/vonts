@@ -13,6 +13,7 @@ export const SPECIES_INFO = {
   web: { name: 'Web', blurb: 'String art: the times table comes from your loops and crossings.' },
   swarm: { name: 'Swarm', blurb: 'Letters made of nothing but small copies of your scribble.' },
   benday: { name: 'Ben Day', blurb: 'Cheap newsprint dots, blown away along the drawing.' },
+  mold: { name: 'Mold', blurb: 'Colonies spread from where your hand lingered. Three takes, three ages.' },
 } satisfies Record<string, { name: string; blurb: string }>;
 
 export type SpeciesId = keyof typeof SPECIES_INFO;

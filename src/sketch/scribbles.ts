@@ -88,6 +88,23 @@ export const pulse = (): SketchDoc =>
 export const swell = (): SketchDoc =>
   doc(trail((t) => [110 + 780 * t, 500 + 190 * Math.sin(t * TAU * 1.5) * (0.35 + 0.8 * t)], 1500, 19));
 
+/** How a microbiologist streaks a dish: rub, turn the dish, rub again through the end of the last streak. */
+export const streak = (): SketchDoc => {
+  const rub = (x: number, y: number, dx: number, dy: number, wide: number, times: number): Hand => {
+    const l = Math.hypot(dx, dy);
+    return (t) => {
+      const s = Math.sin(t * TAU * times) * wide * (0.75 + 0.25 * Math.sin(t * 9));
+      return [x + dx * t - (dy / l) * s, y + dy * t + (dx / l) * s];
+    };
+  };
+  return doc(
+    trail(rub(200, 270, 470, -30, 95, 5), 1500, 41, 3),
+    trail(rub(720, 190, 40, 420, 120, 4), 1300, 42, 3),
+    trail(rub(760, 700, -400, 50, 90, 3), 1100, 43, 3),
+    trail(rub(300, 720, 130, -280, 80, 2), 900, 44, 3),
+  );
+};
+
 export const hail = (): SketchDoc => {
   const rand = rng(23);
   return doc(

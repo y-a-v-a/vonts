@@ -71,6 +71,7 @@ export const SCRIBBLES: Preset[] = [
   { id: 'pulse', name: 'Pulse', weight: 78, doc: wild.pulse() },
   { id: 'curls', name: 'Curls', weight: 64, doc: wild.curls() },
   { id: 'hail', name: 'Hail', weight: 78, doc: wild.hail() },
+  { id: 'streak', name: 'Streak', weight: 78, doc: wild.streak() },
 ];
 
 /** Tidier pen-tool sketches. */
