@@ -18,13 +18,19 @@ The **vonts** masthead is set in *Vonts Claw*, the font in the top left corner a
 
 **Boil:** every letter comes in three takes. The button flicks the whole text between them, like the wobbling lines in hand-drawn cartoons. (This is an animated PNG.)
 
-![One scribble grown into thirteen species and a chimera](screenshots/03-species.png)
+![One scribble grown into fourteen species and a chimera](screenshots/03-species.png)
 
-**One scribble, thirteen species,** plus a chimera in which every letter picks its own.
+**One scribble, fourteen species,** plus a chimera in which every letter picks its own.
 
 ![The same scribble at rising feral settings](screenshots/09-feral.png)
 
 **Feral:** at 0 the drawing is only measured, which is all vonts used to do. Turn it up and the scribble takes over. Past 88 the font goes rabid: letters jump out of line and out of scale, and start catching other species from each other.
+
+![The word “Culture” in the Mold species on day one, three and seven](screenshots/11-mold.png)
+
+**Mold** is the one species that really grows. The scribble is the inoculation, as when a microbiologist streaks a Petri dish. The three takes are the same colonies on day one, three and seven, so a line of text shows cultures of every age, and **Boil** turns into a time-lapse:
+
+![The specimen growing moldy from day one to day seven](screenshots/12-incubation.png)
 
 | | |
 | --- | --- |
@@ -146,9 +152,10 @@ The steps above boil a drawing down to a dozen averages, and averages are why th
 | **Magnetic field:** the direction of the nearest ink at each spot | Bends every centerline |
 | **Cartogram:** where the ink is dense and where it is empty | Dense parts of the letter swell, empty parts shrink |
 | **Cuts:** the straightest long moves | Fracture lines |
+| **Spores:** where the hand lingered or kept coming back | Where mold starts |
 | **Vitals:** Shannon entropy of the turns, crossings, coils, angularity | Choosing a species, and how hard it bites |
 
-Every skeleton is first bent by the field and the cartogram (`mutate.ts`). Then one of thirteen **species** (`species.ts`) grows on it:
+Every skeleton is first bent by the field and the cartogram (`mutate.ts`). Then one of fourteen **species** (`species.ts`) grows on it:
 
 | Species | What it does | Grows from |
 | --- | --- | --- |
@@ -165,6 +172,9 @@ Every skeleton is first bent by the field and the cartogram (`mutate.ts`). Then 
 | Web | String art on the times table; the multiplier comes from loops and crossings | Angular closed shapes |
 | Swarm | Letters made of small copies of the scribble | Many short marks |
 | Ben Day | Newsprint dots, blown away along the drawing | Plain straight lines |
+| Mold | Colonies spread from where the hand lingered | Rubbing back and forth, from several sides |
+
+**Mold is a simulation (`colony.ts`).** Food is scattered along the strokes and thins out around them. Spores land where the hand lingered, and threads grow toward the nearest food by space colonization, an algorithm made for modeling leaf veins and trees. They fork where food lies on two sides and stop where another colony has already eaten. The rim of every colony is your gesture bent into a ring. Where two colonies meet, neither gives way, which leaves the thin lines you also see in a real dish. A younger take is the same simulation stopped earlier.
 
 `pick.ts` scores how well each species fits the vitals and adds a little seeded luck. Like the mappings in step 1, those scores are my taste written down as numbers, not something learned.
 
@@ -227,7 +237,7 @@ src/
   style/        sketch → features → style parameters; temperature sampling
   glyphs/       charset, style params, stroke pen, 62 skeletons, decorations, glyph assembly
   render/       stroke → outline expansion (Clipper)
-  feral/        genome, thirteen species, choosing one, bending and growing letters
+  feral/        genome, fourteen species, choosing one, bending and growing letters
   geometry/     vectors, Béziers, variable-width brush
   classifier/   rasterizer, MLP (inference + training), synthetic data, bundled weights
   export/       OpenType export, contextual alternates

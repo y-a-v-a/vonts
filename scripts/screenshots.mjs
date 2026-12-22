@@ -59,20 +59,20 @@ async function setText(page, texts) {
 }
 
 /** One line of type in the live font, on transparency. */
-async function word(page, text, size = 150) {
+async function word(page, text, size = 150, features = 'normal') {
   await page.evaluate(
-    ([text, size]) => {
+    ([text, size, features]) => {
       document.querySelector('#shot')?.remove();
       const p = document.createElement('p');
       p.id = 'shot';
       p.textContent = text;
       const family = document.querySelector('#waterfall').dataset.liveFont;
-      p.style.cssText = `position:absolute;left:0;top:0;z-index:99;margin:0;padding:${size * 0.5}px ${size * 0.5}px;white-space:pre;font:${size}px/1.15 ${family};color:#171512;`;
+      p.style.cssText = `position:absolute;left:0;top:0;z-index:99;margin:0;padding:${size * 0.5}px ${size * 0.5}px;white-space:pre;font:${size}px/1.15 ${family};font-feature-settings:${features};color:#171512;`;
       document.body.append(p);
       for (const el of document.body.children) if (el !== p) el.style.visibility = 'hidden';
       document.documentElement.style.background = document.body.style.background = 'none';
     },
-    [text, size],
+    [text, size, features],
   );
   const png = await page.locator('#shot').screenshot({ omitBackground: true });
   return page.evaluate(trim, `data:image/png;base64,${png.toString('base64')}`);
@@ -191,7 +191,7 @@ const shots = {
     await poster(
       page,
       '03-species',
-      `<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px">${card(dressed(svg, 128, '#fffdf8') + label('one scribble', '#ffd23f'), true)}${cells
+      `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px">${card(dressed(svg, 128, '#fffdf8') + label('one scribble', '#ffd23f'), true)}${cells
         .map((c) => card(`<img src="${c.img}" style="width:100%;height:136px"/>${label(c.name, '#ff5a36')}`))
         .join('')}</div>`,
     );
@@ -268,6 +268,41 @@ const shots = {
       frames.push(await page.locator('.waterfall').screenshot());
     }
     writeFileSync(`${OUT}10-boil.png`, apng(frames, 140));
+  },
+
+  /** One dish, three days. */
+  async mold() {
+    const page = await open();
+    await preset(page, 'streak');
+    const svg = await thumb(page, 'streak');
+    const days = [];
+    for (const [day, features] of [[1, '"ss02"'], [3, '"calt" 0'], [7, '"ss01"']]) {
+      days.push({ day, img: await word(page, 'Culture', 210, features) });
+    }
+    await poster(
+      page,
+      '11-mold',
+      `<div style="display:grid;grid-template-columns:300px 1fr;gap:20px"><div class="card" style="background:#171512;display:grid;place-items:center">
+        <div style="border-radius:50%;background:#fffdf8;padding:22px;box-shadow:0 0 0 7px #171512,0 0 0 9px #fffdf8">${dressed(svg, 190)}</div></div>
+        <div style="display:grid;gap:16px">${days
+          .map((d) => `<div class="card" style="position:relative;padding:16px 24px"><small style="position:absolute;left:18px;top:14px;color:#ff5a36">day ${d.day}</small><img src="${d.img}" style="width:100%;height:220px"/></div>`)
+          .join('')}</div></div>`,
+    );
+  },
+
+  /** The specimen left out of the fridge: what the Boil button shows for mold. */
+  async incubation() {
+    const page = await open({ width: 1000, height: 900 });
+    await preset(page, 'streak');
+    await setText(page, { '.w1': 'Spore', '.w4': 'FUZZ', '.w5': 'day 7' });
+    await page.evaluate(() => document.querySelectorAll('.w2, .w3').forEach((el) => el.remove()));
+    const frames = [];
+    for (const features of ['"ss02"', '"calt" 0', '"ss01"']) {
+      await page.locator('.waterfall').evaluate((el, f) => el.querySelectorAll('.panel').forEach((p) => (p.style.fontFeatureSettings = f)), features);
+      await sleep(100);
+      frames.push(await page.locator('.waterfall').screenshot());
+    }
+    writeFileSync(`${OUT}12-incubation.png`, apng(frames, 700));
   },
 };
 
