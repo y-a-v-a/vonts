@@ -1,9 +1,10 @@
-import { type Polyline, type Vec, bbox, clamp, densify, dist } from '../geometry/vec';
+import { type Polyline, type Vec, bbox, clamp, densify, dist, signedArea } from '../geometry/vec';
 import { brush, disc } from '../geometry/brush';
 import type { StyleParams } from '../glyphs/style';
 import type { SpeciesId } from './catalog';
+import { colonize, threads } from './colony';
 import { GESTURE_N, type Genome, resample, span } from './genome';
-import { type Shape, evenOdd, gooey, inflate, intersect, mapShape, offset, union, xor } from './shapes';
+import { type Shape, evenOdd, gooey, inflate, intersect, mapShape, offset, subtract, union, xor } from './shapes';
 
 /** One letter on the operating table. */
 export interface Body {
@@ -15,6 +16,8 @@ export interface Body {
   genome: Genome;
   /** Uniform 0..1, seeded per letter and per alternate. */
   rand: () => number;
+  /** How long a culture has been growing: 0 is day one, 1 is far too late. Follows from the take. */
+  age: number;
   /** Bent centerlines, optionally rebuilt with other style parameters. */
   bones(o?: Partial<StyleParams>): Polyline[];
   /** Heavy silhouette of the letter. */
@@ -607,4 +610,121 @@ const benday: Species = (b) => {
   return { ink: dots, core, bearing: 24 };
 };
 
-export const SPECIES: Record<SpeciesId, Species> = { thorn, tangle, gouge, eclipse, shard, glitch, signal, echo, melt, fur, web, swarm, benday };
+/**
+ * The scribble is the inoculation: colonies start where the hand lingered. The bones are the agar.
+ * Threads feed their way out from every colony; where two colonies meet, neither gives way.
+ */
+const mold: Species = (b) => {
+  const { genome: g, k, rand, age } = b;
+  const bones = b.bones().map((l) => walk(l, 9));
+  const box = bbox(bones.map((w) => w.pts));
+  const core = b.frame(b.weight * 1.4);
+  if (!box) return { ink: [], core, bearing: 34 };
+  const phase = rand();
+  const heavy = 0.62 + b.weight / 200;
+
+  // Every spore of the drawing lands on the nearest bone, and bare stretches catch smaller ones.
+  const colonies: { p: Vec; size: number; at: number }[] = [];
+  const land = (p: Vec, size: number, room: number) => {
+    if (colonies.every((c) => dist(c.p, p) > room)) colonies.push({ p, size, at: rand() });
+  };
+  const all = bones.flatMap((w) => w.pts);
+  for (const { p, size } of g.spores) {
+    const want = { x: lerp(box.minX, box.maxX, p.x), y: lerp(box.minY, box.maxY, p.y) };
+    land(all.reduce((best, q) => (dist(q, want) < dist(best, want) ? q : best)), 0.55 + 0.6 * size, 70);
+  }
+  for (const w of bones)
+    w.pts.forEach((p, i) => {
+      const beat = rhythmAt(g, (i * 9) / 1100 + phase);
+      land(p, 0.3 + 0.45 * beat * rand(), 64 + 50 * beat);
+    });
+
+  // Food lies thick around the bones and thins out beyond, further where the hand was wild.
+  const food: Vec[] = [];
+  for (const w of bones)
+    w.pts.forEach((p, i) => {
+      const t = w.tan(i);
+      const lush = rhythmAt(g, (i * 9) / 900 + phase);
+      for (let q = 0; q < 7; q++) {
+        const far = (q < 3 ? 58 : 58 + (40 + 190 * k * lush) * rand()) * rand() ** 0.7 * heavy;
+        const side = rand() < 0.5 ? far : -far;
+        food.push({ x: p.x - t.y * side + (rand() - 0.5) * 9, y: p.y + t.x * side + (rand() - 0.5) * 9 });
+      }
+    });
+  const cells = colonize(food, colonies.map((c) => c.p), {
+    step: 10,
+    reach: 70,
+    eat: 11,
+    rounds: Math.round(lerp(4, 28, age ** 1.4)),
+    drift: (c, i) => gestureAt(g, c.born / 24 + (i % 5) / 5).y * 0.8 * k,
+  });
+
+  // A thread is as thick as what it feeds.
+  const load = new Float64Array(cells.length).fill(1);
+  for (let i = cells.length - 1; i >= 0; i--) if (cells[i].parent >= 0) load[cells[i].parent] += load[i];
+  const lush = lerp(0.9, 1.1, age) * heavy;
+  // Kept apart per colony: clipping many small bundles is far quicker than one big one.
+  const hair: Polyline[][] = colonies.map(() => []);
+  const home = new Int32Array(cells.length);
+  cells.forEach((c, i) => (home[i] = c.parent < 0 ? i : home[c.parent]));
+  for (const line of threads(cells)) {
+    const pts = relax(line.map((i) => cells[i].p), 2);
+    hair[home[line[0]]].push(...brush(pts, (i) => lush * Math.min(2.1 + 1.25 * Math.sqrt(load[line[i]] - 1), 9), false, 0.9));
+  }
+  // Old cultures fruit: stalks rise from the threads, each with a head of spores, and some have already let go.
+  if (age > 0.3)
+    cells.forEach(({ p, born }, i) => {
+      if (born < 4 || load[i] > 2 || rand() > 0.2 * age) return;
+      const wind = gestureAt(g, i / 90 + phase);
+      const head = lerp(5, 12, rand()) * (0.5 + 0.6 * age);
+      const tall = lerp(18, 84, rand() ** 1.5) * age;
+      const tip = { x: p.x + wind.x * tall * 0.7, y: p.y + tall };
+      const stalk = [0, 0.35, 0.7, 1].map((t) => ({ x: p.x + (tip.x - p.x) * t * t, y: p.y + tall * t }));
+      hair[home[i]].push(...brush(stalk, () => 2.3), disc(tip, head, 9));
+      if (age > 0.8 && rand() < 0.35) hair[home[i]].push(disc({ x: tip.x + wind.x * 90 * rand(), y: tip.y + 20 + 70 * rand() }, head * 0.55, 7));
+    });
+  // The streak the needle left behind keeps young letters legible.
+  hair.push(inflate(bones.map((w) => w.pts), lerp(5.5, 9, age) * heavy));
+
+  // The rim of a colony is the gesture itself, bent into a ring.
+  const radius = colonies.map((c) => lerp(17, 84, age) * c.size * heavy + 3);
+  const GAP = 7;
+  const borders = colonies.map(({ p }, i) =>
+    colonies.flatMap((o, j) => {
+      const d = dist(o.p, p);
+      const both = radius[i] + radius[j];
+      return j === i || d > both * 1.35 ? [] : [{ angle: Math.atan2(o.p.y - p.y, o.p.x - p.x), at: (d * radius[i]) / both - GAP / 2 }];
+    }),
+  );
+  const rim = (i: number, scale: number, clip: boolean): Polyline => {
+    const { p, at } = colonies[i];
+    const n = clamp(Math.round(radius[i] * scale * 0.8), 9, 44);
+    return Array.from({ length: n }, (_, q) => {
+      const a = (q / n) * Math.PI * 2;
+      let r = radius[i] * (1 + 0.24 * k * gestureAt(g, q / n + at).y);
+      if (clip)
+        for (const border of borders[i]) {
+          const toward = Math.cos(a - border.angle);
+          if (toward > 0.05) r = Math.min(r, border.at / toward);
+        }
+      r = Math.max(2, r * scale);
+      return { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r };
+    });
+  };
+  // Growth rings, one for every few days. Colonies never overlap, so nesting the rims is all it takes.
+  const flesh = colonies.flatMap((_, i) => {
+    const r = radius[i];
+    const at = r > 58 ? [0.8, 0.5] : r > 30 ? [0.68] : [];
+    return [rim(i, 1, true), ...at.flatMap((f) => [rim(i, f, true).reverse(), rim(i, f - 5.5 / r, true)])];
+  });
+  const cleared = colonies.map((_, i) => rim(i, 0.94, false)).map((c) => ({ c, box: bbox([c])! }));
+  const outside = hair.flatMap((bundle) => {
+    const at = bbox(bundle);
+    if (!at) return [];
+    const near = cleared.filter(({ box: z }) => z.minX < at.maxX && z.maxX > at.minX && z.minY < at.maxY && z.maxY > at.minY);
+    return subtract(bundle, near.map(({ c }) => c)).filter((c) => signedArea(c) > 0 || signedArea(c) < -90);
+  });
+  return { ink: [...outside, ...flesh], core, bearing: 34 };
+};
+
+export const SPECIES: Record<SpeciesId, Species> = { thorn, tangle, gouge, eclipse, shard, glitch, signal, echo, melt, fur, web, swarm, benday, mold };

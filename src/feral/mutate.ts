@@ -51,7 +51,7 @@ export function bend(strokes: Polyline[], genome: Genome, k: number, pull = 1): 
 
 /**
  * Grow one letter. `variant` 0 is the letter itself; higher numbers are alternates, which share
- * its advance width but nothing else. `drawn` replaces the skeleton with the user's own strokes,
+ * its advance width but nothing else (in mold they share the colony too, at another age). `drawn` replaces the skeleton with the user's own strokes,
  * which are inked by the species but never bent out of shape. `rabid` (0..1) makes letters jump out
  * of line and out of scale.
  */
@@ -66,11 +66,14 @@ export function mutate(
   drawn?: Polyline[],
   rabid = 0,
 ): Mutant {
-  const letterSeed = (seed ^ Math.imul(char.codePointAt(0)! + 7 + variant * 131, 0x9e3779b1)) >>> 0;
+  // The takes of a culture are one and the same colony on different days, so nothing but its age may differ.
+  const age = [0.5, 1, 0][variant % 3];
+  const take = species === 'mold' ? 0 : variant;
+  const letterSeed = (seed ^ Math.imul(char.codePointAt(0)! + 7 + take * 131, 0x9e3779b1)) >>> 0;
   const rand = rng(letterSeed);
-  const pull = (variant ? lerp(-0.7, 1.4, rand()) : 1) * (1 + 0.6 * rabid);
-  const tilt = (rand() - 0.5) * (variant ? 13 : 6) * k * (1 + 1.6 * rabid);
-  const lift = (rand() - 0.5) * (variant ? 60 : 24) * k * (1 + 1.6 * rabid);
+  const pull = (take ? lerp(-0.7, 1.4, rand()) : 1) * (1 + 0.6 * rabid);
+  const tilt = (rand() - 0.5) * (take ? 13 : 6) * k * (1 + 1.6 * rabid);
+  const lift = (rand() - 0.5) * (take ? 60 : 24) * k * (1 + 1.6 * rabid);
   // One size for all takes of a letter, or they could not share an advance width.
   const size = 1 + rabid * (rng(seed ^ Math.imul(char.codePointAt(0)! + 3, 0xc2b2ae35))() - 0.4) * 0.7;
   const straight = (o: Partial<StyleParams>) =>
@@ -82,6 +85,7 @@ export function mutate(
     weight: style.weight,
     genome,
     rand,
+    age,
     bones,
     fat: (weight, nibShape = style.nibShape) =>
       strokesToOutline(bones({ weight }), { weight, contrast: clamp(style.contrast * 0.5, 0, 0.4), nibAngle: style.nibAngle, nibShape }),

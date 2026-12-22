@@ -188,7 +188,7 @@ test('a square sketch yields faceted, chisel-pen glyphs', async ({ page }) => {
 
 test('preset sketches load and generate immediately', async ({ page }) => {
   await tame(page);
-  await expect(page.locator('.preset')).toHaveCount(16);
+  await expect(page.locator('.preset')).toHaveCount(17);
   await page.locator('[data-preset="block"]').click();
   await expect.poll(() => generatedCount(page)).toBe(1);
   await expect(page.locator('[data-trait="bowls"] b')).toHaveText('4-sided');
@@ -276,7 +276,7 @@ test('a freehand scribble grows a feral font and dresses the page in it', async 
 test('the litter previews every species of the same scribble and lets you pick', async ({ page }) => {
   await page.locator('[data-preset="spiral"]').click();
   await expect.poll(() => generatedCount(page)).toBe(1);
-  await expect(page.locator('.mutant')).toHaveCount(15); // auto, thirteen species, chimera
+  await expect(page.locator('.mutant')).toHaveCount(16); // auto, fourteen species, chimera
   await expect(page.locator('.mutant.empty')).toHaveCount(0);
   await expect(page.locator('[data-species="auto"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.mutant.grown')).toHaveAttribute('data-species', 'eclipse');
@@ -435,4 +435,36 @@ test('a second finger on the pad cannot hijack the stroke', async ({ page }) => 
   for (let x = 240; x <= 600; x += 20) await touch('touchMove', at(3, x, 600));
   await touch('touchEnd');
   expect(await paths()).toHaveLength(2);
+});
+
+test('streaking the pad grows mold, and Boil lets it age', async ({ page }) => {
+  await page.locator('[data-preset="streak"]').click();
+  await expect.poll(() => generatedCount(page)).toBe(1);
+  expect(await page.evaluate(() => window.vonts.result!.species)).toBe('mold');
+  const family = (await page.locator('#waterfall').getAttribute('data-live-font'))!;
+  expect(await page.evaluate((f) => document.fonts.check(`40px ${f}`), family)).toBe(true);
+  // Share of black pixels in one word, on day one, three and seven.
+  const ink = (features: string) =>
+    page.evaluate(
+      ([family, features]) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 900;
+        canvas.height = 300;
+        canvas.style.fontFeatureSettings = features;
+        document.body.append(canvas);
+        const ctx = canvas.getContext('2d')!;
+        ctx.font = `150px ${family}`;
+        ctx.fillText('mold', 60, 200);
+        const { data } = ctx.getImageData(0, 0, 900, 300);
+        canvas.remove();
+        let n = 0;
+        for (let i = 3; i < data.length; i += 4) n += data[i];
+        return n;
+      },
+      [family, features],
+    );
+  const days = [await ink('"calt" 0, "ss02"'), await ink('"calt" 0'), await ink('"calt" 0, "ss01"')];
+  expect(days[0]).toBeGreaterThan(0);
+  expect(days[1]).toBeGreaterThan(days[0] * 1.3);
+  expect(days[2]).toBeGreaterThan(days[1] * 1.1);
 });

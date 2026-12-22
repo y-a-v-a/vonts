@@ -38,6 +38,17 @@ describe('genome', () => {
     expect(circle.coil).toBeCloseTo(1, 0);
   });
 
+  it('finds spores where the hand kept coming back', () => {
+    // Up, to the right, and then a knot of short strokes in the top right corner.
+    const knot = Array.from({ length: 12 }, (_, i): [number, number] => [780 + (i % 2) * 40, 100 + (i % 3) * 20]);
+    const { spores } = readGenome(polyDoc([[100, 900], [100, 100], [780, 100], ...knot]))!;
+    expect(spores[0].size).toBe(1);
+    expect(spores[0].p.x).toBeGreaterThan(0.85);
+    expect(spores[0].p.y).toBeGreaterThan(0.85);
+    expect(spores.length).toBeGreaterThan(3);
+    for (const s of spores.slice(1)) expect(s.size).toBeLessThan(0.5);
+  });
+
   it('reads heavily drawn parts as wide parts (cartogram tables rise from 0 to 1)', () => {
     for (const p of SCRIBBLES) {
       const { spread } = readGenome(p.doc)!;
@@ -60,6 +71,7 @@ describe('picking a species', () => {
     ['pulse', 'glitch'],
     ['curls', 'tangle'],
     ['hail', 'swarm'],
+    ['streak', 'mold'],
   ])('%s grows into %s', (id, species) => {
     expect(generate(scribble(id), { weight: 70, feral: 0.8, chars: ['a'], alternates: 0 }).species).toBe(species);
   });
@@ -79,6 +91,14 @@ describe('picking a species', () => {
     expect(count(ranked, 1)).toBeGreaterThan(3);
     expect(count(ranked, 1)).toBeLessThan(30);
     expect(count(['signal', 'thorn'], 1)).toBe(0);
+  });
+
+  it('mold gets everywhere, even when the drawing has no taste for it', () => {
+    const ranked = rankSpecies(readGenome(scribble('claws'))!, 1);
+    expect(ranked.slice(0, 3)).not.toContain('mold');
+    const moldy = (rabid: number) => CHARSET.filter((ch) => speciesFor(ch, 0, ranked, false, rabid, 9) === 'mold').length;
+    expect(moldy(0)).toBe(0);
+    expect(moldy(1)).toBeGreaterThan(2);
   });
 });
 
@@ -114,6 +134,19 @@ describe('species', () => {
       const takes = [0, 1, 2].map((v) => mutate('e', DEFAULT_STYLE, g, species, 0.8, 5, v));
       expect(new Set(takes.map((t) => t.advance)).size, species).toBe(1);
       expect(new Set(takes.map((t) => JSON.stringify(t.contours))).size, species).toBe(3);
+    }
+  });
+
+  it('the takes of mold are one colony at three ages', () => {
+    for (const [id, g] of docs) {
+      const [older, old, young] = [0, 1, 2].map((v) => mutate('e', DEFAULT_STYLE, g, 'mold', 0.8, 5, v));
+      const reach = (m: typeof older) => bbox(m.contours)!.maxY - bbox(m.contours)!.minY;
+      const ink = (m: typeof older) => m.contours.reduce((s, c) => s + signedArea(c), 0);
+      expect(older.strokes, id).toEqual(young.strokes);
+      expect(older.strokes, id).toEqual(old.strokes);
+      expect(ink(older), id).toBeGreaterThan(ink(young) * 1.5);
+      expect(ink(old), id).toBeGreaterThan(ink(older) * 1.2);
+      expect(reach(old), id).toBeGreaterThan(reach(young));
     }
   });
 

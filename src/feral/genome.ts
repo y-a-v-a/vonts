@@ -13,6 +13,11 @@ export interface InkLine {
   ink: number[];
 }
 
+export interface Spore {
+  p: Vec;
+  size: number;
+}
+
 /**
  * What the feral species feed on. `SketchFeatures` boils a drawing down to a dozen averages; the
  * genome keeps the drawing itself, reshaped so it can be spliced into letters.
@@ -40,6 +45,8 @@ export interface Genome {
   spread: { x: number[]; y: number[] };
   /** Straightest long moves as lines through the unit box, longest first. */
   cuts: [Vec, Vec][];
+  /** Places in the unit box where the hand lingered or kept coming back, most visited first; `size` 0..1. */
+  spores: Spore[];
   /** Shannon entropy of the hand's turns, bits per step (0 = a straight line or perfect circle). */
   entropy: number;
   /** Entropy, crossings and density combined, 0..1. */
@@ -98,6 +105,7 @@ export function readGenome(doc: SketchDoc): Genome | null {
     field: fieldOf(ink),
     spread: { x: spreadOf(ink, 'x'), y: spreadOf(ink, 'y') },
     cuts: cutsOf(ink),
+    spores: sporesOf(ink),
     entropy,
     chaos: clamp(0.62 * (entropy / 3.2) + 0.23 * Math.min(1, crossings / 14) + 0.15 * Math.min(1, inkLength / (diag * 7)), 0, 1),
     crossings,
@@ -295,6 +303,23 @@ function cutsOf(ink: InkLine[]): [Vec, Vec][] {
     .sort((a, b) => b.l - a.l)
     .slice(0, 14)
     .map((c) => c.seg);
+}
+
+function sporesOf(ink: InkLine[]): Spore[] {
+  const dots = ink.flatMap((l) => {
+    const r = resample(l, clamp(Math.round(span(l.pts) / 0.03), 4, 220));
+    return r.pts.map((p, i) => ({ p, w: r.ink[i] ** 2 }));
+  });
+  const NEAR = 0.07;
+  const seen = dots.map(({ p }) => dots.reduce((s, q) => (dist(p, q.p) < NEAR ? s + q.w : s), 0));
+  const most = Math.max(...seen, 1e-6);
+  const order = seen.map((_, i) => i).sort((a, b) => seen[b] - seen[a]);
+  const out: Spore[] = [];
+  for (const i of order) {
+    if (out.length === 9) break;
+    if (out.every((s) => dist(s.p, dots[i].p) > 0.2)) out.push({ p: dots[i].p, size: seen[i] / most });
+  }
+  return out;
 }
 
 function countCrossings(lines: Polyline[]): number {
