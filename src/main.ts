@@ -2,6 +2,7 @@ import './style.css';
 import { type SketchDoc, emptyDoc, isDocEmpty, isSketchDoc, cloneDoc } from './sketch/model';
 import { History } from './sketch/history';
 import { ToolController, type Tool } from './sketch/tools';
+import { Dish } from './ui/dish';
 import { SketchView } from './ui/sketchView';
 import { GlyphGrid } from './ui/glyphGrid';
 import { Inspector } from './ui/inspector';
@@ -33,7 +34,8 @@ const gridEl = $<HTMLElement>('#grid');
 const statusEl = $<HTMLElement>('#status');
 const predictionEl = $<HTMLElement>('#prediction');
 const traitsEl = $<HTMLElement>('#traits');
-const idleBar = $<HTMLElement>('#idle-bar');
+const tapeName = $<HTMLElement>('#tape b');
+const tapeNote = $<HTMLElement>('#tape span');
 const weightEl = $<HTMLInputElement>('#weight');
 const weightOut = $<HTMLOutputElement>('#weight-value');
 const exportBtn = $<HTMLButtonElement>('#export');
@@ -66,6 +68,8 @@ let seed = 1;
 let species: SpeciesChoice = 'auto';
 /** The drawing changed since the glyphs on screen were generated. */
 let dirty = false;
+/** The pen has rested long enough (or was told to): the culture in the dish is full-grown. */
+let ripe = false;
 
 const tools = new ToolController(emptyDoc(), 14, {
   onChange: () => {
@@ -78,6 +82,7 @@ const tools = new ToolController(emptyDoc(), 14, {
     syncButtons();
   },
 });
+const dish = new Dish(padEl);
 const view = new SketchView(padEl, tools);
 const idle = new IdleTimer(IDLE_MS, () => void run());
 
@@ -88,7 +93,9 @@ function syncHint(): void {
 
 function docChanged(): void {
   dirty = true;
+  ripe = false;
   syncHint();
+  dish.plant(tools.doc);
   if (isDocEmpty(tools.doc)) {
     idle.hold();
     showEmpty();
@@ -191,6 +198,7 @@ function pickSpecies(id: SpeciesChoice): void {
 async function run(): Promise<void> {
   const doc = cloneDoc(tools.doc);
   if (isDocEmpty(doc)) return showEmpty();
+  ripe = true;
   gridEl.classList.add('busy');
   setStatus('Generating…');
   try {
@@ -395,11 +403,32 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Countdown bar: fills up while the idle timer runs.
-(function tick() {
-  idleBar.style.width = idle.pending ? `${(1 - idle.progress()) * 100}%` : '0';
+// The countdown: a culture grows over the drawing while the pen rests, and withers when it comes back.
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let ticked = performance.now();
+(function tick(now = ticked) {
+  const target = idle.pending ? 1 - idle.progress() : ripe && !tools.isDragging ? 1 : 0;
+  dish.tend(target, Math.max(0, now - ticked), calm.matches ? 3 : 0);
+  labelTape(target);
+  ticked = now;
   requestAnimationFrame(tick);
 })();
+
+/** The strip of tape on the lid: three seconds of rest are three days in the dish. */
+function labelTape(grown: number): void {
+  let name = 'unlabeled';
+  let note = 'handle with bare hands';
+  if (ripe && !dirty && latest) {
+    const { species: kind, vitals } = latest;
+    name = !kind ? 'Tame' : kind === 'chimera' ? 'Chimera' : SPECIES_INFO[kind].name;
+    note = vitals ? `${vitals.entropy.toFixed(2)} bits, ${vitals.crossings} crossing${vitals.crossings === 1 ? '' : 's'}` : 'measured, not grown';
+  } else if (!isDocEmpty(tools.doc)) {
+    name = ripe || idle.pending ? `day ${1 + Math.min(2, Math.floor((ripe ? 1 : grown) * 3))}` : 'day 0';
+    note = 'do not open';
+  }
+  if (tapeName.textContent !== name) tapeName.textContent = name;
+  if (tapeNote.textContent !== note) tapeNote.textContent = note;
+}
 
 function loadPreset(p: Preset): void {
   weightEl.value = String(p.weight);

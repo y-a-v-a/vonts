@@ -1,8 +1,8 @@
-import { test, expect } from '@playwright/test';
+import { type Page, test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type * as OpenType from 'opentype.js';
-import { padTools, drawN, generatedCount, tame } from './helpers';
+import { padPoint, padTools, drawN, generatedCount, tame } from './helpers';
 
 // Node resolves opentype.js to its UMD build here, which only works through require().
 const { parse } = createRequire(import.meta.url)('opentype.js') as typeof OpenType;
@@ -69,6 +69,79 @@ test('drawing again restarts the idle countdown', async ({ page }) => {
   await page.waitForTimeout(2000);
   expect(await generatedCount(page)).toBe(0);
   await expect.poll(() => generatedCount(page), { timeout: 4000 }).toBe(1);
+});
+
+/** How much of the culture shows: rounds of threads, and the size of the biggest colony. */
+const culture = (page: Page) =>
+  page.evaluate(() => ({
+    threads: document.querySelectorAll('.threads path.on:not(.head)').length,
+    size: Math.max(0, ...[...document.querySelectorAll('.colony')].map((g) => Number(/scale\((.*?)\)/.exec(g.getAttribute('transform') ?? '')?.[1] ?? 0))),
+  }));
+
+test('a culture grows while the pen rests, withers when it returns, and stays once the letters are there', async ({ page }) => {
+  const pad = await padTools(page, 'Scribble');
+  const tape = page.getByTestId('tape');
+  await expect(tape).toContainText('unlabeled');
+  await pad.scribble((t) => [250 + 500 * t, 500 + 180 * Math.sin(t * 20)]);
+  await expect(tape).toContainText('day 1');
+  await expect(tape).toContainText('day 2');
+  await expect.poll(async () => (await culture(page)).size).toBeGreaterThan(0.3);
+
+  // Pen down: everything shrinks back, and the wait starts over.
+  await page.mouse.move(...pad.at(300, 800));
+  await page.mouse.down();
+  await page.mouse.move(...pad.at(500, 820), { steps: 5 });
+  await expect.poll(() => culture(page)).toEqual({ threads: 0, size: 0 });
+  expect(await generatedCount(page)).toBe(0);
+  await page.mouse.up();
+
+  // Full-grown when the countdown ends. It must not wither while the letters are being made.
+  await expect(page.getByTestId('status')).toContainText('Generat', { timeout: 5000 });
+  const sizes = await page.evaluate(async () => {
+    const seen: number[] = [];
+    while (!document.body.dataset.generated) {
+      seen.push(document.querySelectorAll('.threads path.on:not(.head)').length);
+      await new Promise(requestAnimationFrame);
+    }
+    return seen;
+  });
+  for (const n of sizes) expect(n).toBeGreaterThan(20);
+  expect(await culture(page)).toEqual({ threads: 24, size: 1 });
+  await expect(tape).toContainText('crossing');
+
+  await page.getByRole('button', { name: 'Clear' }).click();
+  expect((await culture(page)).threads).toBe(0);
+  await expect(tape).toContainText('unlabeled');
+});
+
+test('without motion the culture shows as a few stills', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await drawN(page);
+  const seen = await page.evaluate(async () => {
+    const stills = new Set<number>();
+    while (!document.body.dataset.generated) {
+      stills.add(document.querySelectorAll('.threads path.on:not(.head)').length);
+      await new Promise(requestAnimationFrame);
+    }
+    return [...stills];
+  });
+  expect(seen).toEqual([0, 8, 16, 24]);
+});
+
+test('a stroke can spill over the rim of the dish, but has to start inside', async ({ page }) => {
+  const pad = await padTools(page, 'Scribble');
+  await pad.scribble((t) => [500 + 680 * t, 500 + 40 * Math.sin(t * 9)]);
+  const xs = await page.evaluate(() => window.vonts.sketch.paths[0].anchors.map((a) => a.x));
+  expect(Math.max(...xs)).toBeGreaterThan(1150);
+  // The corner of the square around the dish is just page.
+  await pad.scribble((t) => [-90 + 60 * t, -90 + 60 * t]);
+  expect(await page.evaluate(() => window.vonts.sketch.paths.length)).toBe(1);
+  // Whatever was spilled can still be picked up. (The key, because clicking the button scrolls the page.)
+  await page.keyboard.press('a');
+  const end = await page.evaluate(() => window.vonts.sketch.paths[0].anchors.at(-1)!);
+  await pad.drag([end.x, end.y], [end.x - 300, end.y]);
+  const moved = await page.evaluate(() => window.vonts.sketch.paths[0].anchors.at(-1)!);
+  expect(moved.x).toBeLessThan(end.x - 250);
 });
 
 test('the drawing is recognised and placed into its slot', async ({ page }) => {
@@ -401,8 +474,11 @@ test('stylistic sets win from calt, so a whole text really is one take', async (
 
 test('a second finger on the pad cannot hijack the stroke', async ({ page }) => {
   await page.getByTestId('pad').evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  const box = (await page.getByTestId('pad').boundingBox())!;
-  const at = (id: number, x: number, y: number) => ({ id, x: box.x + (x / 1000) * box.width, y: box.y + (y / 1000) * box.height });
+  const px = await padPoint(page);
+  const at = (id: number, x: number, y: number) => {
+    const [left, top] = px(x, y);
+    return { id, x: left, y: top };
+  };
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: ReturnType<typeof at>[]) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
@@ -435,6 +511,26 @@ test('a second finger on the pad cannot hijack the stroke', async ({ page }) => 
   for (let x = 240; x <= 600; x += 20) await touch('touchMove', at(3, x, 600));
   await touch('touchEnd');
   expect(await paths()).toHaveLength(2);
+});
+
+test('a finger draws in the dish and scrolls the page beside it', async ({ page }) => {
+  const pad = await padTools(page, 'Scribble');
+  const cdp = await page.context().newCDPSession(page);
+  const swipe = async (x: number, from: number, to: number) => {
+    for (let i = 0; i <= 10; i++) {
+      const [left, top] = pad.at(x, from + ((to - from) * i) / 10);
+      await cdp.send('Input.dispatchTouchEvent', { type: i ? 'touchMove' : 'touchStart', touchPoints: [{ x: left, y: top }] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const state = () => page.evaluate(() => ({ y: Math.round(scrollY), paths: window.vonts.sketch.paths.length }));
+  const { y } = await state();
+  await swipe(500, 200, 700);
+  expect(await state()).toEqual({ y, paths: 1 });
+  await swipe(-80, -80, 420);
+  const after = await state();
+  expect(after.paths).toBe(1);
+  expect(after.y).not.toBe(y);
 });
 
 test('streaking the pad grows mold, and Boil lets it age', async ({ page }) => {

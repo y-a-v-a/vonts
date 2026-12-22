@@ -17,3 +17,9 @@ export const PAD_GUIDES = {
   baseline: PAD_BASELINE,
   descender: PAD_BASELINE - FONT.descenderLine,
 };
+
+/**
+ * The pad is a Petri dish around the 1000 x 1000 drawing space, so its rim lies outside that square.
+ * `min` and `size` are the view box that fits the whole dish and its shadow.
+ */
+export const DISH = { center: 500, agar: 548, wall: 566, rim: 606, min: -122, size: 1244 };

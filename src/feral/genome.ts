@@ -116,6 +116,19 @@ export function readGenome(doc: SketchDoc): Genome | null {
   };
 }
 
+/** The gesture at any moment, as a loop: 0 and 1 are both at rest. */
+export function gestureAt(g: Pick<Genome, 'gesture' | 'gestureInk'>, t: number): Vec & { ink: number } {
+  const u = (((t % 1) + 1) % 1) * (GESTURE_N - 1);
+  const i = Math.min(GESTURE_N - 2, Math.floor(u));
+  const f = u - i;
+  const mix = (a: number, b: number) => a + (b - a) * f;
+  return {
+    x: mix(g.gesture[i].x, g.gesture[i + 1].x),
+    y: mix(g.gesture[i].y, g.gesture[i + 1].y),
+    ink: mix(g.gestureInk[i], g.gestureInk[i + 1]),
+  };
+}
+
 export function span(pts: Polyline): number {
   let s = 0;
   for (let i = 1; i < pts.length; i++) s += dist(pts[i - 1], pts[i]);
@@ -305,7 +318,8 @@ function cutsOf(ink: InkLine[]): [Vec, Vec][] {
     .map((c) => c.seg);
 }
 
-function sporesOf(ink: InkLine[]): Spore[] {
+/** Expects ink scaled to about one unit across. */
+export function sporesOf(ink: InkLine[]): Spore[] {
   const dots = ink.flatMap((l) => {
     const r = resample(l, clamp(Math.round(span(l.pts) / 0.03), 4, 220));
     return r.pts.map((p, i) => ({ p, w: r.ink[i] ** 2 }));

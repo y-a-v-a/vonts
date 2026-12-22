@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { colonize, threads, type Climate } from '../../src/feral/colony';
+import { colonize, territories, threads, type Climate } from '../../src/feral/colony';
 import { rng } from '../../src/glyphs/build';
 import { type Vec, dist } from '../../src/geometry/vec';
 
@@ -68,5 +68,30 @@ describe('colony', () => {
       inked.add(l[0]);
     });
     expect(inked.size).toBe(cells.length);
+  });
+});
+
+describe('territories', () => {
+  const spots = [
+    { p: { x: 0, y: 0 }, r: 40, at: 0 },
+    { p: { x: 55, y: 0 }, r: 30, at: 0.4 },
+    { p: { x: 400, y: 0 }, r: 30, at: 0.4 },
+  ];
+  const rim = territories(spots, (t) => 0.2 * Math.sin(t * Math.PI * 2), 8);
+
+  it('stops neighbors at a straight border with a gap', () => {
+    const right = Math.max(...rim(0).map((p) => p.x));
+    const left = Math.min(...rim(1).map((p) => p.x));
+    expect(left - right).toBeGreaterThan(7.9);
+    expect(left - right).toBeLessThan(12);
+    expect(Math.max(...rim(0, 1, false).map((p) => p.x))).toBeGreaterThan(right);
+  });
+
+  it('leaves a colony on its own alone', () => {
+    expect(rim(2)).toEqual(rim(2, 1, false));
+  });
+
+  it('shrinks toward the center', () => {
+    for (const p of rim(0, 0.5)) expect(dist(p, spots[0].p)).toBeLessThan(0.5 * 40 * 1.2 + 0.1);
   });
 });

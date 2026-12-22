@@ -148,7 +148,7 @@ const shots = {
 
   /** The top of the page, dressed in the font it just grew. */
   async hero() {
-    const page = await open({ height: 1480 });
+    const page = await open({ height: 1560 });
     await preset(page, 'claws', { litter: true });
     await page.screenshot({ path: `${OUT}01-hero.png` });
   },
@@ -158,11 +158,14 @@ const shots = {
     const page = await open({ height: 1100 });
     const pad = page.getByTestId('pad');
     await pad.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    const box = await pad.boundingBox();
+    const m = await pad.evaluate((el) => {
+      const { a, d, e, f } = el.getScreenCTM();
+      return { a, d, e, f };
+    });
     const at = (t) => {
       const a = t * 38;
       const r = 90 + 250 * t + 70 * Math.sin(a * 0.37);
-      return [box.x + ((500 + r * Math.cos(a) * 1.15) / 1000) * box.width, box.y + ((500 + r * Math.sin(a * 1.07)) / 1000) * box.height];
+      return [m.a * (500 + r * Math.cos(a) * 1.15) + m.e, m.d * (500 + r * Math.sin(a * 1.07)) + m.f];
     };
     await page.mouse.move(...at(0));
     await page.mouse.down();
@@ -191,7 +194,7 @@ const shots = {
     await poster(
       page,
       '03-species',
-      `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px">${card(dressed(svg, 128, '#fffdf8') + label('one scribble', '#ffd23f'), true)}${cells
+      `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px">${card(dressed(svg, 128, '#fffdf8') + label('one scribble', '#d8e04a'), true)}${cells
         .map((c) => card(`<img src="${c.img}" style="width:100%;height:136px"/>${label(c.name, '#ff5a36')}`))
         .join('')}</div>`,
     );
@@ -221,7 +224,7 @@ const shots = {
   },
 
   async dark() {
-    const page = await open({ height: 1300, dark: true });
+    const page = await open({ height: 1560, dark: true });
     await preset(page, 'swell', { litter: true });
     await page.screenshot({ path: `${OUT}07-dark.png` });
   },
@@ -247,7 +250,7 @@ const shots = {
       `<div style="display:grid;gap:16px">${rows
         .map(
           (r) => `<div class="card" style="display:grid;grid-template-columns:120px 1fr;align-items:center;gap:18px;padding:12px 18px">
-          <div><div style="height:10px;border-radius:5px;background:#e3ddd0;overflow:hidden"><div style="height:100%;width:${r.f * 100}%;background:repeating-linear-gradient(-45deg,#ff5a36 0 8px,#ffd23f 8px 16px)"></div></div>
+          <div><div style="height:10px;border-radius:5px;background:#e3ddd0;overflow:hidden"><div style="height:100%;width:${r.f * 100}%;background:repeating-linear-gradient(-45deg,#ff5a36 0 8px,#d8e04a 8px 16px)"></div></div>
           <div style="margin-top:6px">${r.f ? `feral ${Math.round(r.f * 100)}` : 'tame'}</div></div>
           <img src="${r.img}" style="width:100%;height:132px;object-position:left"/></div>`,
         )
@@ -303,6 +306,37 @@ const shots = {
       frames.push(await page.locator('.waterfall').screenshot());
     }
     writeFileSync(`${OUT}12-incubation.png`, apng(frames, 700));
+  },
+
+  /** The three-second wait, with the clock in hand: fresh ink, day two, day three, and labeled. */
+  async dish() {
+    const page = await open({ height: 1100 });
+    await preset(page, 'curls');
+    const doc = await page.evaluate(() => window.vonts.sketch);
+    await page.reload();
+    await page.evaluate(() => document.fonts.ready);
+    await page.clock.install();
+    await page.evaluate((doc) => window.vonts.loadSketch(doc), doc);
+    // The masthead changes height along the way, so every frame gets the same whole-pixel crop.
+    const shoot = async () => {
+      const box = await page.locator('.pad-frame').evaluate((el) => {
+        el.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const { x, y, width } = el.getBoundingClientRect();
+        return { x: Math.round(x), y: Math.round(y), width: Math.floor(width), height: Math.floor(width) };
+      });
+      return page.screenshot({ clip: box });
+    };
+    const frames = [];
+    for (const day of [1, 2, 3]) {
+      await page.clock.runFor(day === 1 ? 500 : 1000);
+      await page.locator('.tape', { hasText: `day ${day}` }).waitFor();
+      frames.push(await shoot());
+    }
+    await page.clock.runFor(600);
+    await page.clock.resume();
+    await page.locator('.tape', { hasText: 'crossing' }).waitFor();
+    frames.push(await shoot());
+    writeFileSync(`${OUT}13-dish.png`, apng(frames, 900));
   },
 };
 

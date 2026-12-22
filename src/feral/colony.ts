@@ -1,4 +1,4 @@
-import type { Vec } from '../geometry/vec';
+import { type Polyline, type Vec, clamp, dist } from '../geometry/vec';
 
 /** One cell of a colony. Cells are listed in the order they grew, so parents always come first. */
 export interface Cell {
@@ -107,4 +107,42 @@ export function threads(cells: readonly Cell[]): number[][] {
     if (line.length > 1) out.push(line);
   });
   return out.sort((a, b) => b.length - a.length);
+}
+
+export interface Spot {
+  p: Vec;
+  r: number;
+  /** Where along the wave its rim starts, 0..1. */
+  at: number;
+}
+
+/**
+ * Outlines for colonies that crowd each other. The rim follows `wave`, a loop over 0..1 that says how
+ * far it strays as a share of the radius. Where two colonies meet, neither gives way: both stop at a
+ * straight border with a `gap` between them. `scale` shrinks an outline toward its center, for growth
+ * rings; `clip` off gives the outline the colony would have had to itself.
+ */
+export function territories(spots: readonly Spot[], wave: (t: number) => number, gap = 7) {
+  const borders = spots.map(({ p, r }, i) =>
+    spots.flatMap((o, j) => {
+      const d = dist(o.p, p);
+      const both = r + o.r;
+      return j === i || d > both * 1.35 ? [] : [{ angle: Math.atan2(o.p.y - p.y, o.p.x - p.x), at: (d * r) / both - gap / 2 }];
+    }),
+  );
+  return (i: number, scale = 1, clip = true): Polyline => {
+    const { p, r: radius, at } = spots[i];
+    const n = clamp(Math.round(radius * scale * 0.8), 9, 44);
+    return Array.from({ length: n }, (_, q) => {
+      const a = (q / n) * Math.PI * 2;
+      let r = radius * (1 + wave(q / n + at));
+      if (clip)
+        for (const border of borders[i]) {
+          const toward = Math.cos(a - border.angle);
+          if (toward > 0.05) r = Math.min(r, border.at / toward);
+        }
+      r = Math.max(2, r * scale);
+      return { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r };
+    });
+  };
 }

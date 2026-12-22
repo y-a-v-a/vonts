@@ -2,8 +2,8 @@ import { type Polyline, type Vec, bbox, clamp, densify, dist, signedArea } from 
 import { brush, disc } from '../geometry/brush';
 import type { StyleParams } from '../glyphs/style';
 import type { SpeciesId } from './catalog';
-import { colonize, threads } from './colony';
-import { GESTURE_N, type Genome, resample, span } from './genome';
+import { colonize, territories, threads } from './colony';
+import { GESTURE_N, type Genome, gestureAt, resample, span } from './genome';
 import { type Shape, evenOdd, gooey, inflate, intersect, mapShape, offset, subtract, union, xor } from './shapes';
 
 /** One letter on the operating table. */
@@ -78,17 +78,6 @@ function walk(line: Polyline, step: number): Walk {
     },
   };
 }
-
-const gestureAt = (g: Genome, t: number): Vec & { ink: number } => {
-  const u = (((t % 1) + 1) % 1) * (GESTURE_N - 1);
-  const i = Math.min(GESTURE_N - 2, Math.floor(u));
-  const f = u - i;
-  return {
-    x: lerp(g.gesture[i].x, g.gesture[i + 1].x, f),
-    y: lerp(g.gesture[i].y, g.gesture[i + 1].y, f),
-    ink: lerp(g.gestureInk[i], g.gestureInk[i + 1], f),
-  };
-};
 
 const rhythmAt = (g: Genome, t: number): number => g.rhythm[Math.floor((((t % 1) + 1) % 1) * g.rhythm.length)];
 
@@ -688,34 +677,15 @@ const mold: Species = (b) => {
 
   // The rim of a colony is the gesture itself, bent into a ring.
   const radius = colonies.map((c) => lerp(17, 84, age) * c.size * heavy + 3);
-  const GAP = 7;
-  const borders = colonies.map(({ p }, i) =>
-    colonies.flatMap((o, j) => {
-      const d = dist(o.p, p);
-      const both = radius[i] + radius[j];
-      return j === i || d > both * 1.35 ? [] : [{ angle: Math.atan2(o.p.y - p.y, o.p.x - p.x), at: (d * radius[i]) / both - GAP / 2 }];
-    }),
+  const rim = territories(
+    colonies.map(({ p, at }, i) => ({ p, at, r: radius[i] })),
+    (t) => 0.24 * k * gestureAt(g, t).y,
   );
-  const rim = (i: number, scale: number, clip: boolean): Polyline => {
-    const { p, at } = colonies[i];
-    const n = clamp(Math.round(radius[i] * scale * 0.8), 9, 44);
-    return Array.from({ length: n }, (_, q) => {
-      const a = (q / n) * Math.PI * 2;
-      let r = radius[i] * (1 + 0.24 * k * gestureAt(g, q / n + at).y);
-      if (clip)
-        for (const border of borders[i]) {
-          const toward = Math.cos(a - border.angle);
-          if (toward > 0.05) r = Math.min(r, border.at / toward);
-        }
-      r = Math.max(2, r * scale);
-      return { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r };
-    });
-  };
   // Growth rings, one for every few days. Colonies never overlap, so nesting the rims is all it takes.
   const flesh = colonies.flatMap((_, i) => {
     const r = radius[i];
     const at = r > 58 ? [0.8, 0.5] : r > 30 ? [0.68] : [];
-    return [rim(i, 1, true), ...at.flatMap((f) => [rim(i, f, true).reverse(), rim(i, f - 5.5 / r, true)])];
+    return [rim(i), ...at.flatMap((f) => [rim(i, f).reverse(), rim(i, f - 5.5 / r)])];
   });
   const cleared = colonies.map((_, i) => rim(i, 0.94, false)).map((c) => ({ c, box: bbox([c])! }));
   const outside = hair.flatMap((bundle) => {
