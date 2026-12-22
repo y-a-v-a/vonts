@@ -1,10 +1,16 @@
 import type { Vec } from '../geometry/vec';
-import { type SketchDoc, type SketchPath, pathToSvgD, PAD_SIZE } from '../sketch/model';
+import { type SketchDoc, type SketchPath, pathToInk, pathToSvgD, PAD_SIZE } from '../sketch/model';
+import { type Sample, smoothTrail } from '../sketch/freehand';
+import { brush } from '../geometry/brush';
+import { contoursToSvgD } from '../geometry/svgPath';
 import type { ToolController } from '../sketch/tools';
 import { PAD_GUIDES } from '../sketch/pad';
 import { svgEl } from './svg';
 
 const f = (n: number) => Math.round(n * 10) / 10;
+
+/** Freehand ink on the pad: slow is thick, fast is thin. */
+const inkWidth = (ink: number) => 1.6 + 7.5 * ink * ink + 2 * ink;
 
 /** Renders the sketch document and tool overlays into the pad SVG and forwards pointer input. */
 export class SketchView {
@@ -12,6 +18,8 @@ export class SketchView {
   private readonly ink: SVGGElement;
   private readonly overlay: SVGGElement;
   private frame = 0;
+  /** The finger, pen or mouse that is drawing. Others are ignored until it lets go. */
+  private pointer: number | null = null;
 
   constructor(
     private readonly svg: SVGSVGElement,
@@ -56,22 +64,44 @@ export class SketchView {
     };
   }
 
+  /** All pointer samples behind an event; browsers batch them up between frames. */
+  private trailOf(e: PointerEvent): Sample[] {
+    const batch = e.getCoalescedEvents?.() ?? [];
+    return (batch.length ? batch : [e]).map((c) => ({
+      ...this.toDoc(c),
+      t: c.timeStamp,
+      pressure: e.pointerType === 'pen' ? c.pressure : undefined,
+    }));
+  }
+
   private bindPointer(): void {
     const svg = this.svg;
     svg.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
+      if (this.pointer !== null) return;
+      this.pointer = e.pointerId;
       svg.setPointerCapture(e.pointerId);
-      this.tools.pointerDown(this.toDoc(e), { alt: e.altKey, shift: e.shiftKey });
+      this.tools.pointerDown(this.toDoc(e), { alt: e.altKey, shift: e.shiftKey, trail: this.trailOf(e) });
     });
-    svg.addEventListener('pointermove', (e) => this.tools.pointerMove(this.toDoc(e), { alt: e.altKey, shift: e.shiftKey }));
+    const stranger = (e: PointerEvent) => this.pointer !== null && e.pointerId !== this.pointer;
+    svg.addEventListener('pointermove', (e) => {
+      if (stranger(e)) return;
+      this.tools.pointerMove(this.toDoc(e), { alt: e.altKey, shift: e.shiftKey, trail: this.tools.trail ? this.trailOf(e) : undefined });
+    });
     const up = (e: PointerEvent) => {
+      if (e.pointerId !== this.pointer) return;
+      this.pointer = null;
       if (svg.hasPointerCapture(e.pointerId)) svg.releasePointerCapture(e.pointerId);
       if (this.tools.isDragging || e.type === 'pointerup') this.tools.pointerUp(this.toDoc(e));
     };
     svg.addEventListener('pointerup', up);
     svg.addEventListener('pointercancel', up);
-    svg.addEventListener('pointerleave', () => this.tools.pointerLeave());
+    // Capture always ends with the stroke. Should the browser skip the other two, the pad must not stay locked.
+    svg.addEventListener('lostpointercapture', up);
+    svg.addEventListener('pointerleave', (e) => {
+      if (!stranger(e)) this.tools.pointerLeave();
+    });
     svg.addEventListener('dblclick', (e) => {
       e.preventDefault();
       if (this.tools.tool === 'pen') this.tools.key('Enter');
@@ -89,9 +119,13 @@ export class SketchView {
     for (const [key, label] of lines) {
       const y = PAD_GUIDES[key];
       svgEl('line', { x1: 0, x2: PAD_SIZE, y1: y, y2: y, class: `guide guide-${key}` }, this.guides);
-      const t = svgEl('text', { x: 12, y: y - 8, class: 'guide-label' }, this.guides);
+      const t = svgEl('text', { x: 12, y: Math.max(15, y - 8), class: 'guide-label' }, this.guides);
       t.textContent = label;
     }
+  }
+
+  private wet(pts: Vec[], ink: number[]): void {
+    svgEl('path', { d: contoursToSvgD(brush(pts, (k) => inkWidth(ink[k]), true, 0.25)), class: 'wet' }, this.ink);
   }
 
   render(): void {
@@ -101,8 +135,18 @@ export class SketchView {
     const u = this.unitsPerPx;
 
     doc.paths.forEach((path, i) => {
-      svgEl('path', { d: pathToSvgD(path), class: 'stroke', 'data-path': i }, this.ink);
+      const freehand = path.anchors.some((a) => a.ink !== undefined);
+      svgEl('path', { d: pathToSvgD(path), class: freehand ? 'stroke spine' : 'stroke', 'data-path': i }, this.ink);
+      if (freehand) {
+        const { pts, ink } = pathToInk(path);
+        this.wet(pts, ink);
+      }
     });
+    const trail = this.tools.trail;
+    if (trail && trail.length > 1) {
+      const { pts, ink } = smoothTrail(trail);
+      this.wet(pts, ink);
+    }
 
     // Rubber band for the next pen segment.
     if (tool === 'pen' && activePath !== null && hover && !this.tools.isDragging) {

@@ -12,7 +12,16 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        // Set CHROMIUM_PATH to use a Chromium that Playwright did not install itself.
+        launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined },
+      },
+    },
+  ],
   webServer: {
     command: `npm run build && npm run preview`,
     port: PORT,

@@ -7,6 +7,8 @@ export interface Anchor {
   y: number;
   hin: Vec | null;
   hout: Vec | null;
+  /** How heavily the hand leaned here, 0..1 (0.5 = neutral). Only freehand strokes carry it. */
+  ink?: number;
 }
 
 export interface SketchPath {
@@ -65,6 +67,24 @@ export function pathToPolyline(path: SketchPath, maxStep = 6): Polyline {
     else pts.push(...flattenCubic(s.p0, s.c1, s.c2, s.p3, maxStep));
   }
   return pts;
+}
+
+/** Like pathToPolyline (closed paths return to their start), with the ink pressure at every point. */
+export function pathToInk(path: SketchPath, maxStep = 6): { pts: Polyline; ink: number[] } {
+  const n = path.anchors.length;
+  if (!n) return { pts: [], ink: [] };
+  const pts: Polyline = [{ x: path.anchors[0].x, y: path.anchors[0].y }];
+  const ink = [path.anchors[0].ink ?? 0.5];
+  segments(path).forEach((s, i) => {
+    const run = s.straight ? [s.p3] : flattenCubic(s.p0, s.c1, s.c2, s.p3, maxStep);
+    const from = path.anchors[i].ink ?? 0.5;
+    const to = path.anchors[(i + 1) % n].ink ?? 0.5;
+    run.forEach((p, k) => {
+      pts.push(p);
+      ink.push(from + ((to - from) * (k + 1)) / run.length);
+    });
+  });
+  return { pts, ink };
 }
 
 export function docToPolylines(doc: SketchDoc, maxStep = 6): Polyline[] {
@@ -138,6 +158,13 @@ export function isSketchDoc(value: unknown): value is SketchDoc {
       p &&
       typeof p.closed === 'boolean' &&
       Array.isArray(p.anchors) &&
-      p.anchors.every((a) => Number.isFinite(a.x) && Number.isFinite(a.y) && isVec(a.hin) && isVec(a.hout)),
+      p.anchors.every(
+        (a) =>
+          Number.isFinite(a.x) &&
+          Number.isFinite(a.y) &&
+          isVec(a.hin) &&
+          isVec(a.hout) &&
+          (a.ink === undefined || (Number.isFinite(a.ink) && a.ink >= 0 && a.ink <= 1)),
+      ),
   );
 }

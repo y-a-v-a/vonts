@@ -82,7 +82,12 @@ export function densify(pts: Polyline, maxStep: number): Polyline {
 
 /** Ramer–Douglas–Peucker simplification for open polylines. */
 export function simplify(pts: Polyline, tolerance: number): Polyline {
-  if (pts.length < 3) return pts.slice();
+  return simplifyIndices(pts, tolerance).map((i) => pts[i]);
+}
+
+/** The indices RDP keeps, for polylines that carry per-point data alongside. */
+export function simplifyIndices(pts: Polyline, tolerance: number): number[] {
+  if (pts.length < 3) return pts.map((_, i) => i);
   const keep = new Uint8Array(pts.length);
   keep[0] = keep[pts.length - 1] = 1;
   const stack: [number, number][] = [[0, pts.length - 1]];
@@ -102,7 +107,9 @@ export function simplify(pts: Polyline, tolerance: number): Polyline {
       stack.push([s, idx], [idx, e]);
     }
   }
-  return pts.filter((_, i) => keep[i]);
+  const out: number[] = [];
+  keep.forEach((k, i) => k && out.push(i));
+  return out;
 }
 
 /** RDP for closed polygons: split at the vertex farthest from the first, simplify both halves. */

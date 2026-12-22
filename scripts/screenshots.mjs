@@ -1,19 +1,23 @@
 /**
  * Captures the README screenshots into screenshots/.
- *   npm run screenshots   (builds, serves dist/ on :4175, drives Chromium)
+ *   npm run screenshots              (builds, serves dist/ on :4175, drives Chromium)
+ *   node scripts/screenshots.mjs hero ladder   (only these, against the existing dist/)
  */
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { apng } from './apng.mjs';
 
 const PORT = 4175;
 const URL_ = `http://localhost:${PORT}/`;
 const OUT = new URL('../screenshots/', import.meta.url).pathname;
-rmSync(OUT, { recursive: true, force: true });
+const only = process.argv.slice(2);
 mkdirSync(OUT, { recursive: true });
+if (!only.length) for (const f of readdirSync(OUT)) if (f.endsWith('.png')) rmSync(OUT + f);
 
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+const vite = new URL('../node_modules/vite/bin/vite.js', import.meta.url).pathname;
+const server = spawn(process.execPath, [vite, 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
 for (let i = 0; i < 50; i++) {
   try {
     if ((await fetch(URL_)).ok) break;
@@ -21,169 +25,262 @@ for (let i = 0; i < 50; i++) {
   await sleep(200);
 }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 
-async function open({ width = 1280, height = 900, dark = false, scale = 1 } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: dark ? 'dark' : 'light', reducedMotion: 'reduce' });
+async function open({ width = 1280, height = 900, dark = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light', reducedMotion: 'reduce' });
   const page = await ctx.newPage();
+  page.on('pageerror', (e) => console.error('page error:', e.message));
   await page.goto(URL_);
   await page.evaluate(() => document.fonts.ready);
   return page;
 }
 
-async function preset(page, id, n) {
-  await page.evaluate((id) => window.vonts.loadPreset(id), id);
-  await page.waitForFunction((n) => Number(document.body.dataset.generated ?? 0) >= n, n);
+/** Runs something that triggers a generation and waits for the letters, and optionally the litter, to land. */
+async function grow(page, act, arg, { litter = false } = {}) {
+  const n = await page.evaluate(() => Number(document.body.dataset.generated ?? 0));
+  await page.evaluate(act, arg);
+  await page.waitForFunction((n) => Number(document.body.dataset.generated ?? 0) > n, n);
+  if (litter) await page.waitForFunction(() => !document.querySelector('.mutant.empty'));
   await page.evaluate(() => document.fonts.ready);
+  await sleep(150);
 }
+
+const preset = (page, id, opts) => grow(page, (id) => window.vonts.loadPreset(id), id, opts);
+const feral = (page, f, species) => grow(page, ([f, species]) => window.vonts.setFeral(f, species), [f, species]);
 
 async function setText(page, texts) {
-  await page.evaluate((texts) => {
-    for (const [sel, t] of Object.entries(texts)) document.querySelector(sel).textContent = t;
-  }, texts);
+  for (const [sel, t] of Object.entries(texts))
+    await page.locator(sel).evaluate((el, t) => {
+      el.textContent = t;
+      el.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    }, t);
+  await sleep(150);
 }
 
-const shot = (page, name, opts = {}) => page.screenshot({ path: `${OUT}${name}.png`, ...opts });
-
-// 1. Hero: the quill sketch and its alphabet.
-{
-  const page = await open({ height: 1500 });
-  await preset(page, 'quill', 1);
-  await shot(page, '01-hero-quill');
-  await page.close();
+/** One line of type in the live font, on transparency. */
+async function word(page, text, size = 150) {
+  await page.evaluate(
+    ([text, size]) => {
+      document.querySelector('#shot')?.remove();
+      const p = document.createElement('p');
+      p.id = 'shot';
+      p.textContent = text;
+      const family = document.querySelector('#waterfall').dataset.liveFont;
+      p.style.cssText = `position:absolute;left:0;top:0;z-index:99;margin:0;padding:${size * 0.5}px ${size * 0.5}px;white-space:pre;font:${size}px/1.15 ${family};color:#171512;`;
+      document.body.append(p);
+      for (const el of document.body.children) if (el !== p) el.style.visibility = 'hidden';
+      document.documentElement.style.background = document.body.style.background = 'none';
+    },
+    [text, size],
+  );
+  const png = await page.locator('#shot').screenshot({ omitBackground: true });
+  return page.evaluate(trim, `data:image/png;base64,${png.toString('base64')}`);
 }
 
-// 2. Drawing in progress: pen handles and the rubber band.
-{
-  const page = await open({ height: 1100 });
-  const pad = page.getByTestId('pad');
-  await pad.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  const box = await pad.boundingBox();
-  const P = (x, y) => [box.x + (x / 1000) * box.width, box.y + (y / 1000) * box.height];
-  const drag = async (a, b) => {
-    await page.mouse.move(...P(...a));
+/** Runs in the page: crops an image to its ink. */
+async function trim(src) {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const canvas = new OffscreenCanvas(img.width, img.height);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0);
+  const { data } = ctx.getImageData(0, 0, img.width, img.height);
+  let [x0, y0, x1, y1] = [img.width, img.height, 0, 0];
+  for (let y = 0; y < img.height; y++)
+    for (let x = 0; x < img.width; x++)
+      if (data[(y * img.width + x) * 4 + 3] > 40) {
+        x0 = Math.min(x0, x);
+        y0 = Math.min(y0, y);
+        x1 = Math.max(x1, x + 1);
+        y1 = Math.max(y1, y + 1);
+      }
+  const out = document.createElement('canvas');
+  out.width = x1 - x0;
+  out.height = y1 - y0;
+  out.getContext('2d').drawImage(canvas, -x0, -y0);
+  return out.toDataURL();
+}
+
+const thumb = (page, id) => page.locator(`[data-preset="${id}"] svg`).evaluate((s) => s.outerHTML);
+const dressed = (svg, size, color = '#171512') => {
+  const style = `width:${size}px;height:${size}px;display:block`;
+  return svg.replace('<svg', `<svg style="${style};fill:none;stroke:${color};stroke-width:22;stroke-linecap:round;stroke-linejoin:round"`);
+};
+
+async function poster(page, name, body, width = 1320) {
+  await page.setContent(`<!doctype html><html><head><style>
+    body { margin: 0; background: #f3efe6 radial-gradient(#d9d2c3 1.2px, transparent 1.3px) 0 0 / 22px 22px; color: #171512; font: 13px ui-monospace, monospace; }
+    #poster { width: ${width}px; box-sizing: border-box; padding: 26px; }
+    .card { background: #fffdf8; border: 2px solid #171512; border-radius: 14px; box-shadow: 5px 5px 0 #171512; }
+    img { display: block; min-width: 0; object-fit: contain; }
+    small { font-size: 12px; color: #6f6a60; }
+  </style></head><body><div id="poster">${body}</div></body></html>`);
+  await page.locator('#poster').screenshot({ path: `${OUT}${name}.png` });
+}
+
+const SCRIBBLES = ['claws', 'spiral', 'rage', 'nest', 'swell', 'curls', 'pulse', 'hail'];
+
+const shots = {
+  /** Eight scribbles, what each one grew into, one word. */
+  async gallery() {
+    const page = await open();
+    const tiles = [];
+    for (const id of SCRIBBLES) {
+      await preset(page, id);
+      const species = await page.evaluate(() => window.vonts.result.species);
+      tiles.push({ id, species, svg: await thumb(page, id), img: await word(page, 'Vonts', 190) });
+    }
+    await poster(
+      page,
+      '00-gallery',
+      `<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">${tiles
+        .map(
+          (t, i) => `<div class="card" style="display:grid;grid-template-columns:112px 1fr;align-items:center;gap:22px;padding:14px 20px 30px 16px;height:236px;box-sizing:border-box;transform:rotate(${[-0.6, 0.5, 0.4, -0.5][i % 4]}deg)">
+            <div style="background:#171512;border-radius:10px;padding:8px">${dressed(t.svg, 96, '#fffdf8')}</div>
+            <img src="${t.img}" style="width:100%;height:184px"/>
+            <small style="position:absolute;left:14px;bottom:8px">${t.id}</small><small style="position:absolute;right:14px;bottom:8px;color:#ff5a36">${t.species}</small></div>`,
+        )
+        .join('')}</div>`,
+    );
+  },
+
+  /** The top of the page, dressed in the font it just grew. */
+  async hero() {
+    const page = await open({ height: 1480 });
+    await preset(page, 'claws', { litter: true });
+    await page.screenshot({ path: `${OUT}01-hero.png` });
+  },
+
+  /** A real mouse, mid-tantrum. */
+  async scribble() {
+    const page = await open({ height: 1100 });
+    const pad = page.getByTestId('pad');
+    await pad.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const box = await pad.boundingBox();
+    const at = (t) => {
+      const a = t * 38;
+      const r = 90 + 250 * t + 70 * Math.sin(a * 0.37);
+      return [box.x + ((500 + r * Math.cos(a) * 1.15) / 1000) * box.width, box.y + ((500 + r * Math.sin(a * 1.07)) / 1000) * box.height];
+    };
+    await page.mouse.move(...at(0));
     await page.mouse.down();
-    await page.mouse.move(...P((a[0] + b[0]) / 2, (a[1] + b[1]) / 2));
-    await page.mouse.move(...P(...b));
+    for (let i = 1; i <= 220; i++) {
+      await page.mouse.move(...at(i / 220));
+      if (i % 3 === 0) await sleep(i % 40 < 14 ? 14 : 3); // slow passages leave more ink
+    }
+    await page.locator('.studio').screenshot({ path: `${OUT}02-scribble.png` });
     await page.mouse.up();
-  };
-  await page.mouse.click(...P(260, 330));
-  await drag([330, 690], [420, 790]);
-  await drag([560, 360], [620, 250]);
-  await drag([700, 690], [760, 760]);
-  await page.mouse.move(...P(820, 330));
-  await page.locator('.studio').screenshot({ path: `${OUT}02-pen-tool.png` });
-  await page.close();
-}
+  },
 
-// 3. A square becomes a whole block alphabet.
-{
-  const page = await open({ height: 1100 });
-  await preset(page, 'block', 1);
-  await setText(page, { '.w1': 'Blockparty', '.w2': 'SQUARE PEGS 42 round holes 0', '.w4': 'BLOCK', '.w5': 'One square, four corners, sixty-two letters.' });
-  await page.locator('.glyphs').screenshot({ path: `${OUT}03-block-alphabet.png` });
-  await page.locator('.waterfall').screenshot({ path: `${OUT}04-block-specimen.png` });
-  await page.close();
-}
+  /** One scribble, every species. */
+  async litter() {
+    const page = await open();
+    await preset(page, 'curls');
+    const cells = [];
+    const names = await page.locator('.mutant').evaluateAll((els) => els.map((el) => ({ id: el.dataset.species, name: el.textContent.trim() })));
+    const svg = await thumb(page, 'curls');
+    for (const { id, name } of names) {
+      if (id === 'auto') continue;
+      await feral(page, 0.8, id);
+      cells.push({ name, img: await word(page, 'Rage', 150) });
+    }
+    const card = (inner, dark) => `<div class="card" style="position:relative;height:178px;box-sizing:border-box;padding:12px 12px 26px;display:grid;place-items:center;${dark ? 'background:#171512' : ''}">${inner}</div>`;
+    const label = (t, color) => `<small style="position:absolute;left:14px;bottom:8px;color:${color}">${t}</small>`;
+    await poster(
+      page,
+      '03-species',
+      `<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px">${card(dressed(svg, 128, '#fffdf8') + label('one scribble', '#ffd23f'), true)}${cells
+        .map((c) => card(`<img src="${c.img}" style="width:100%;height:136px"/>${label(c.name, '#ff5a36')}`))
+        .join('')}</div>`,
+    );
+  },
 
-// 4. A zig-zag reads as wobble (and as a "w").
-{
-  const page = await open({ height: 1000 });
-  await preset(page, 'zigzag', 1);
-  await setText(page, { '.w1': 'Wobbly', '.w2': 'Nervous zigzag energy 77', '.w4': 'ZAP', '.w5': 'Alternating corners become hand-drawn jitter.' });
-  await page.locator('.waterfall').screenshot({ path: `${OUT}05-zigzag-specimen.png` });
-  await page.close();
-}
+  /** The specimen as a comics page. */
+  async comic() {
+    const page = await open({ height: 1300 });
+    await preset(page, 'rage');
+    await setText(page, { '.w1': 'Shatter', '.w4': 'KRAKK', '.w5': 'no 88' });
+    await page.locator('.waterfall').screenshot({ path: `${OUT}04-comic-shard.png` });
+  },
 
-// 5. Inspector close-up of a calligraphic g.
-{
-  const page = await open({ height: 900 });
-  await preset(page, 'ribbon', 1);
-  await page.locator('.cell[data-char="g"]').click();
-  await page.waitForTimeout(150);
-  await shot(page, '06-inspector');
-  await page.close();
-}
+  /** All 62, tangled. */
+  async alphabet() {
+    const page = await open({ height: 1300 });
+    await preset(page, 'curls');
+    await page.locator('#grid').screenshot({ path: `${OUT}05-alphabet-tangle.png` });
+  },
 
-// 6. Dark mode slab.
-{
-  const page = await open({ height: 1250, dark: true });
-  await preset(page, 'slab', 1);
-  await setText(page, { '.w1': 'Slabtastic', '.w2': 'Heavy metal type foundry 1999', '.w4': 'LOUD', '.w5': 'Short kinked stroke ends turned into serifs.' });
-  await page.locator('.glyphs').scrollIntoViewIfNeeded();
-  await page.locator('main').screenshot({ path: `${OUT}07-dark-slab.png`, clip: undefined });
-  await page.close();
-}
+  async inspector() {
+    const page = await open({ height: 900 });
+    await preset(page, 'spiral');
+    await page.locator('.cell[data-char="g"]').click();
+    await sleep(200);
+    await page.screenshot({ path: `${OUT}06-inspector.png` });
+  },
 
-// 7. Phone.
-{
-  const page = await open({ width: 390, height: 1500, scale: 2 });
-  await preset(page, 'hex', 1);
-  await shot(page, '08-mobile-hex');
-  await page.close();
-}
+  async dark() {
+    const page = await open({ height: 1300, dark: true });
+    await preset(page, 'swell', { litter: true });
+    await page.screenshot({ path: `${OUT}07-dark.png` });
+  },
 
-// 8. Gallery: every preset setting the same word.
-{
-  const page = await open({ width: 1340, height: 900 });
-  const tiles = [];
-  let n = 0;
-  for (const id of ['loop', 'quill', 'block', 'slab', 'zigzag', 'hex', 'wide-a', 'ribbon']) {
-    await preset(page, id, ++n);
-    await setText(page, { '.w1': 'Vonts' });
-    const buf = await page.locator('.w1').screenshot({ omitBackground: true });
-    const thumb = await page.locator(`[data-preset="${id}"] svg`).evaluate((s) => s.outerHTML);
-    tiles.push({ id, img: buf.toString('base64'), thumb });
-  }
-  const html = `<!doctype html><html><body style="margin:0;background:#f3efe6;background-image:radial-gradient(#d9d2c3 1.2px,transparent 1.3px);background-size:22px 22px;font-family:system-ui">
-  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;padding:26px;width:1320px;box-sizing:border-box">
-  ${tiles
-    .map(
-      (t, i) => `<div style="background:#fffdf8;border:2px solid #171512;border-radius:14px;box-shadow:5px 5px 0 #171512;padding:10px 14px;display:flex;align-items:center;gap:12px;transform:rotate(${i % 2 ? 0.6 : -0.6}deg)">
-      <div style="width:64px;height:64px;flex:none;background:#f3efe6;border-radius:10px;color:#171512">${t.thumb.replace('<svg', '<svg style="width:64px;height:64px;fill:none;stroke:#171512;stroke-width:34;stroke-linecap:round;stroke-linejoin:round"')}</div>
-      <img src="data:image/png;base64,${t.img}" style="height:92px;max-width:430px;min-width:0;object-fit:contain;object-position:left"/>
-      <span style="margin-left:auto;font:12px ui-monospace,monospace;color:#6f6a60">${t.id}</span></div>`,
-    )
-    .join('')}
-  </div></body></html>`;
-  await page.setContent(html);
-  await page.locator('div').first().screenshot({ path: `${OUT}00-gallery.png` });
-  await page.close();
-}
+  async phone() {
+    const page = await open({ width: 390, height: 1560 });
+    await preset(page, 'nest', { litter: true });
+    await page.screenshot({ path: `${OUT}08-phone.png` });
+  },
 
-// 9. Temperature ladder: one sketch, rising temperature.
-{
-  const page = await open({ width: 1340, height: 900 });
-  await preset(page, 'loop', 1);
-  const rows = [];
-  let n = 1;
-  // Seed 3 happens to show every level clearly: exaggeration, then serifs, then facets and drift.
-  for (const [t, seed] of [[0, 3], [0.25, 3], [0.5, 3], [0.75, 3], [1, 3]]) {
-    await page.evaluate(([t, seed]) => window.vonts.setTemperature(t, seed), [t, seed]);
-    await page.waitForFunction((n) => Number(document.body.dataset.generated ?? 0) >= n, ++n);
-    await page.evaluate(() => document.fonts.ready);
-    await setText(page, { '.w1': 'Surprising 42' });
-    await page.locator('.w1').evaluate((el) => Object.assign(el.style, { whiteSpace: 'nowrap', fontSize: '92px', width: 'max-content' }));
-    const img = (await page.locator('.w1').screenshot({ omitBackground: true })).toString('base64');
-    const label = await page.getByTestId('temperature-value').textContent();
-    rows.push({ t, label, img });
-  }
-  const html = `<!doctype html><html><body style="margin:0;background:#f3efe6;background-image:radial-gradient(#d9d2c3 1.2px,transparent 1.3px);background-size:22px 22px;font-family:system-ui">
-  <div style="padding:26px;width:1320px;box-sizing:border-box;display:grid;gap:14px">
-  ${rows
-    .map(
-      (r, i) => `<div style="display:flex;align-items:center;gap:18px;background:#fffdf8;border:2px solid #171512;border-radius:14px;box-shadow:5px 5px 0 #171512;padding:8px 16px">
-      <div style="flex:none;width:150px"><div style="height:10px;border-radius:5px;background:#e3ddd0;overflow:hidden"><div style="height:100%;width:${r.t * 100}%;background:repeating-linear-gradient(-45deg,#ff5a36 0 8px,#ffd23f 8px 16px)"></div></div>
-      <div style="font:600 14px ui-monospace,monospace;margin-top:6px;color:#171512">${r.label}</div></div>
-      <img src="data:image/png;base64,${r.img}" style="height:96px;max-width:1080px;object-fit:contain;object-position:left"/></div>`,
-    )
-    .join('')}
-  </div></body></html>`;
-  await page.setContent(html);
-  await page.locator('div').first().screenshot({ path: `${OUT}09-temperature.png` });
-  await page.close();
-}
+  /** One scribble, more and more in charge. */
+  async ladder() {
+    const page = await open();
+    await preset(page, 'claws');
+    const rows = [];
+    for (const f of [0, 0.2, 0.5, 0.8, 0.95, 1]) {
+      await feral(page, f, 'auto');
+      rows.push({ f, img: await word(page, 'Domesticated 42', 120) });
+    }
+    await poster(
+      page,
+      '09-feral',
+      `<div style="display:grid;gap:16px">${rows
+        .map(
+          (r) => `<div class="card" style="display:grid;grid-template-columns:120px 1fr;align-items:center;gap:18px;padding:12px 18px">
+          <div><div style="height:10px;border-radius:5px;background:#e3ddd0;overflow:hidden"><div style="height:100%;width:${r.f * 100}%;background:repeating-linear-gradient(-45deg,#ff5a36 0 8px,#ffd23f 8px 16px)"></div></div>
+          <div style="margin-top:6px">${r.f ? `feral ${Math.round(r.f * 100)}` : 'tame'}</div></div>
+          <img src="${r.img}" style="width:100%;height:132px;object-position:left"/></div>`,
+        )
+        .join('')}</div>`,
+    );
+  },
 
-await browser.close();
-server.kill();
+  /** Line boil: the same text in take one, two and three. */
+  async boil() {
+    const page = await open({ width: 1000, height: 900 });
+    await preset(page, 'claws');
+    await setText(page, { '.w1': 'Alive', '.w4': 'BZZZT', '.w5': 'grrr' });
+    await page.evaluate(() => document.querySelectorAll('.w2, .w3').forEach((el) => el.remove()));
+    const frames = [];
+    for (const features of ['normal', '"ss01"', '"ss02"']) {
+      await page.locator('.waterfall').evaluate((el, f) => el.querySelectorAll('.panel').forEach((p) => (p.style.fontFeatureSettings = f)), features);
+      await sleep(100);
+      frames.push(await page.locator('.waterfall').screenshot());
+    }
+    writeFileSync(`${OUT}10-boil.png`, apng(frames, 140));
+  },
+};
+
+try {
+  // A few pages at a time: each one keeps its own pool of workers busy.
+  const queue = Object.entries(shots).filter(([name]) => !only.length || only.includes(name));
+  await Promise.all(
+    [0, 1].map(async () => {
+      for (let job; (job = queue.shift()); ) await job[1]();
+    }),
+  );
+} finally {
+  await browser.close();
+  server.kill();
+}
 console.log('screenshots written to', OUT);

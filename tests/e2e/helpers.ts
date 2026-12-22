@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
 
-/** Pointer helpers that address the pad in its own 0..1000 coordinate space. */
-export async function padTools(page: Page) {
+/** Pointer helpers that address the pad in its own 0..1000 coordinate space. Switches to the pen unless told otherwise. */
+export async function padTools(page: Page, tool: 'Pen' | 'Scribble' = 'Pen') {
+  await page.getByRole('button', { name: tool, exact: true }).click();
   await page.getByTestId('pad').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const box = (await page.getByTestId('pad').boundingBox())!;
   const at = (x: number, y: number): [number, number] => [box.x + (x / 1000) * box.width, box.y + (y / 1000) * box.height];
@@ -20,8 +21,17 @@ export async function padTools(page: Page) {
       for (let i = 1; i <= 4; i++) await page.mouse.move(a + ((c - a) * i) / 4, b + ((d - b) * i) / 4);
       await page.mouse.up();
     },
+    async scribble(path: (t: number) => [number, number], steps = 60) {
+      await page.mouse.move(...at(...path(0)));
+      await page.mouse.down();
+      for (let i = 1; i <= steps; i++) await page.mouse.move(...at(...path(i / steps)));
+      await page.mouse.up();
+    },
   };
 }
+
+/** Feral 0: letters that only measure the drawing. */
+export const tame = (page: Page) => page.evaluate(() => window.vonts.setFeral(0));
 
 /** Draws an "n": a stem, then an arch that ends on the baseline. */
 export async function drawN(page: Page) {
