@@ -373,3 +373,66 @@ test('the inspector shows every take of a letter', async ({ page }) => {
   await expect(takes.nth(2)).toHaveAttribute('aria-pressed', 'true');
   expect(await page.locator('.inspector-glyph .outline').getAttribute('d')).not.toBe(first);
 });
+
+test('stylistic sets win from calt, so a whole text really is one take', async ({ page }) => {
+  await page.evaluate(() => window.vonts.setFeral(0.8, 'thorn'));
+  await page.locator('[data-preset="claws"]').click();
+  await expect.poll(() => generatedCount(page)).toBe(1);
+  const render = async (features: string) => {
+    await page.evaluate((features) => {
+      document.querySelector('#probe')?.remove();
+      const p = document.createElement('p');
+      p.id = 'probe';
+      p.textContent = 'zzzz Ooo 77';
+      const family = document.querySelector<HTMLElement>('#waterfall')!.dataset.liveFont!;
+      p.style.cssText = `position:fixed;inset:0 auto auto 0;z-index:99;margin:0;padding:40px;background:#fff;color:#000;font:90px/1.3 ${family}`;
+      p.style.fontFeatureSettings = features;
+      document.body.append(p);
+    }, features);
+    return (await page.locator('#probe').screenshot()).toString('base64');
+  };
+  const mixed = await render('normal');
+  for (const set of ['ss01', 'ss02']) {
+    const pure = await render(`"calt" 0, "${set}" 1`);
+    expect(pure).not.toBe(mixed);
+    expect((await render(`"${set}" 1`)) === pure, `${set} with calt left on`).toBe(true);
+  }
+});
+
+test('a second finger on the pad cannot hijack the stroke', async ({ page }) => {
+  await page.getByTestId('pad').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const box = (await page.getByTestId('pad').boundingBox())!;
+  const at = (id: number, x: number, y: number) => ({ id, x: box.x + (x / 1000) * box.width, y: box.y + (y / 1000) * box.height });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: ReturnType<typeof at>[]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const paths = () => page.evaluate(() => window.vonts.sketch.paths);
+  await page.getByTestId('pad').evaluate((el) => {
+    const log: string[] = ((window as unknown as { ups: string[] }).ups = []);
+    for (const type of ['pointerdown', 'pointerup']) el.addEventListener(type, () => log.push(type));
+  });
+
+  // The first finger draws a line along the top, the second one taps and wiggles at the bottom.
+  await touch('touchStart', at(1, 200, 200));
+  for (let x = 240; x <= 500; x += 20) await touch('touchMove', at(1, x, 200));
+  await touch('touchStart', at(1, 500, 200), at(2, 300, 800));
+  for (let i = 1; i <= 8; i++) await touch('touchMove', at(1, 500, 200), at(2, 300 + 20 * i, 800));
+  await touch('touchEnd', at(2, 460, 800)); // lifts only the second finger
+  expect(await page.evaluate(() => (window as unknown as { ups: string[] }).ups)).toEqual(['pointerdown', 'pointerdown', 'pointerup']);
+  expect(await paths()).toHaveLength(0); // nothing is committed yet: the first finger is still drawing
+  for (let x = 540; x <= 800; x += 20) await touch('touchMove', at(1, x, 200));
+  await touch('touchEnd');
+
+  const sketch = await paths();
+  expect(sketch).toHaveLength(1);
+  const xs = sketch[0].anchors.map((a) => a.x);
+  for (const a of sketch[0].anchors) expect(Math.abs(a.y - 200)).toBeLessThan(15);
+  expect(Math.min(...xs)).toBeLessThan(215);
+  expect(Math.max(...xs)).toBeGreaterThan(785);
+
+  // The pad is free again afterwards.
+  await touch('touchStart', at(3, 200, 600));
+  for (let x = 240; x <= 600; x += 20) await touch('touchMove', at(3, x, 600));
+  await touch('touchEnd');
+  expect(await paths()).toHaveLength(2);
+});

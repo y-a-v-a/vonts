@@ -44,6 +44,7 @@ export function restlessGsub(letters: number, takes: number, seed: number): Gsub
   const coverage = (glyphs: number[]): Coverage => ({ format: 1, glyphs });
   const range = (from: number) => Array.from({ length: letters }, (_, i) => from + i);
   const defaults = coverage(range(FIRST_LETTER_ID));
+  const everything = coverage(Array.from({ length: letters * (takes + 1) }, (_, i) => FIRST_LETTER_ID + i));
   const sets = Array.from({ length: takes }, (_, t) => t + 1);
 
   const lookups: Lookup[] = [
@@ -66,10 +67,19 @@ export function restlessGsub(letters: number, takes: number, seed: number): Gsub
       lookupFlag: 0,
       subtables: [{ substFormat: 2, coverage: defaults, substitute: range(FIRST_LETTER_ID + take * letters) }],
     })),
+    // Lookups run in this order, so by the time a stylistic set gets its turn, calt has already moved
+    // letters to other takes. The sets therefore cover every take, not just the default letters.
+    ...sets.map((take) => ({
+      lookupType: 1,
+      lookupFlag: 0,
+      subtables: [
+        { substFormat: 2, coverage: everything, substitute: Array.from({ length: takes + 1 }, () => range(FIRST_LETTER_ID + take * letters)).flat() },
+      ],
+    })),
   ];
   const features = [
     { tag: 'calt', feature: { params: 0 as const, lookupListIndexes: [0] } },
-    ...sets.map((take) => ({ tag: `ss${String(take).padStart(2, '0')}`, feature: { params: 0 as const, lookupListIndexes: [take] } })),
+    ...sets.map((take) => ({ tag: `ss${String(take).padStart(2, '0')}`, feature: { params: 0 as const, lookupListIndexes: [takes + take] } })),
   ];
   const script = () => ({
     defaultLangSys: { reserved: 0 as const, reqFeatureIndex: 0xffff, featureIndexes: features.map((_, i) => i) },

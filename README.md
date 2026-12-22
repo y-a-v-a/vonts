@@ -174,7 +174,7 @@ The result stays deterministic: the same scribble, settings and seed always give
 
 The outlines are packed into a CFF-flavored OpenType font with [opentype.js](https://github.com/opentypejs/opentype.js): `.notdef`, `space` and the 62 glyphs, 1000 units per em. A feral font adds two alternates per letter, 188 glyphs in all. The e2e suite loads the exported file into Chromium's `FontFace`. Chromium sanitizes fonts with OTS, so a successful load means the file is well-formed.
 
-**The font rolls its own dice (`src/export/gsub.ts`).** A feral font contains a small Markov chain, written as an OpenType contextual substitution. Which take a letter gets depends on the letter before it *and* on which take that one was. No glyph ever asks for its own take, so the letters in “zzz” always differ from their neighbors. It sits in the `calt` feature, which browsers and most design apps switch on by default, so this works outside vonts too. `ss01` and `ss02` set a whole text in one take. All takes of a letter share one advance width, so text never reflows.
+**The font rolls its own dice (`src/export/gsub.ts`).** A feral font contains a small Markov chain, written as an OpenType contextual substitution. Which take a letter gets depends on the letter before it *and* on which take that one was. No glyph ever asks for its own take, so the letters in “zzz” always differ from their neighbors. It sits in the `calt` feature, which browsers and most design apps switch on by default, so this works outside vonts too. `ss01` and `ss02` set a whole text in one take, and win from `calt` when both are on. All takes of a letter share one advance width, so text never reflows.
 
 ### 7. Temperature (`src/style/temperature.ts`)
 
