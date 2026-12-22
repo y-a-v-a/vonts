@@ -32,6 +32,7 @@
     "test:e2e": "playwright test",
     "train:model": "tsx scripts/train-classifier.ts",
     "build:fonts": "tsx scripts/build-brand-fonts.ts",
-    "screenshots": "npm run build && node scripts/screenshots.mjs"
+    "screenshots": "npm run build && node scripts/screenshots.mjs",
+    "film": "tsx scripts/film.ts"
   }
 }
