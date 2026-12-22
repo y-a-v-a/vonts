@@ -18,6 +18,8 @@ export class SketchView {
   private readonly ink: SVGGElement;
   private readonly overlay: SVGGElement;
   private frame = 0;
+  /** The finger, pen or mouse that is drawing. Others are ignored until it lets go. */
+  private pointer: number | null = null;
 
   constructor(
     private readonly svg: SVGSVGElement,
@@ -77,19 +79,29 @@ export class SketchView {
     svg.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
+      if (this.pointer !== null) return;
+      this.pointer = e.pointerId;
       svg.setPointerCapture(e.pointerId);
       this.tools.pointerDown(this.toDoc(e), { alt: e.altKey, shift: e.shiftKey, trail: this.trailOf(e) });
     });
-    svg.addEventListener('pointermove', (e) =>
-      this.tools.pointerMove(this.toDoc(e), { alt: e.altKey, shift: e.shiftKey, trail: this.tools.trail ? this.trailOf(e) : undefined }),
-    );
+    const stranger = (e: PointerEvent) => this.pointer !== null && e.pointerId !== this.pointer;
+    svg.addEventListener('pointermove', (e) => {
+      if (stranger(e)) return;
+      this.tools.pointerMove(this.toDoc(e), { alt: e.altKey, shift: e.shiftKey, trail: this.tools.trail ? this.trailOf(e) : undefined });
+    });
     const up = (e: PointerEvent) => {
+      if (e.pointerId !== this.pointer) return;
+      this.pointer = null;
       if (svg.hasPointerCapture(e.pointerId)) svg.releasePointerCapture(e.pointerId);
       if (this.tools.isDragging || e.type === 'pointerup') this.tools.pointerUp(this.toDoc(e));
     };
     svg.addEventListener('pointerup', up);
     svg.addEventListener('pointercancel', up);
-    svg.addEventListener('pointerleave', () => this.tools.pointerLeave());
+    // Capture always ends with the stroke. Should the browser skip the other two, the pad must not stay locked.
+    svg.addEventListener('lostpointercapture', up);
+    svg.addEventListener('pointerleave', (e) => {
+      if (!stranger(e)) this.tools.pointerLeave();
+    });
     svg.addEventListener('dblclick', (e) => {
       e.preventDefault();
       if (this.tools.tool === 'pen') this.tools.key('Enter');
