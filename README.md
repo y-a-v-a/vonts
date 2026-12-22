@@ -2,6 +2,8 @@
 
 **Scribble something. Pause for three seconds. It grows letters.**
 
+**Try it: [y-a-v-a.github.io/vonts](https://y-a-v-a.github.io/vonts/)**
+
 vonts is a small browser app that turns a scribble into a typeface. Not a typeface *inspired by* your scribble: the line you drew is spliced into all 62 letters of `a–z A–Z 0–9`. A claw mark grows barbs, a spiral swallows the alphabet, a tantrum shatters it. You can export the result as an `.otf` that never sets the same letter the same way twice in a row.
 
 Everything runs in the browser, with no server and no network calls after the page loads.
@@ -253,7 +255,7 @@ screenshots/    README screenshots
 
 ## Deployment (GitHub Pages)
 
-`.github/workflows/pages.yml` builds and deploys `dist/` on every push to `main`. To turn it on, go to **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**. The build uses relative asset paths, so it also works from a project sub-path.
+`.github/workflows/pages.yml` builds and deploys `dist/` to [y-a-v-a.github.io/vonts](https://y-a-v-a.github.io/vonts/) on every push to `main`. To turn it on in a fork, go to **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**. The build uses relative asset paths, so it also works from a project sub-path.
 
 `.github/workflows/ci.yml` runs the typecheck, unit tests and e2e tests on pushes and pull requests.
 
