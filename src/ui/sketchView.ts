@@ -1,10 +1,10 @@
 import type { Vec } from '../geometry/vec';
-import { type SketchDoc, type SketchPath, pathToInk, pathToSvgD, PAD_SIZE } from '../sketch/model';
+import { type SketchDoc, type SketchPath, pathToInk, pathToSvgD } from '../sketch/model';
 import { type Sample, smoothTrail } from '../sketch/freehand';
 import { brush } from '../geometry/brush';
 import { contoursToSvgD } from '../geometry/svgPath';
 import type { ToolController } from '../sketch/tools';
-import { PAD_GUIDES } from '../sketch/pad';
+import { DISH, PAD_GUIDES } from '../sketch/pad';
 import { svgEl } from './svg';
 
 const f = (n: number) => Math.round(n * 10) / 10;
@@ -12,7 +12,7 @@ const f = (n: number) => Math.round(n * 10) / 10;
 /** Freehand ink on the pad: slow is thick, fast is thin. */
 const inkWidth = (ink: number) => 1.6 + 7.5 * ink * ink + 2 * ink;
 
-/** Renders the sketch document and tool overlays into the pad SVG and forwards pointer input. */
+/** Renders the sketch document and tool overlays into the pad SVG, on top of the dish, and forwards pointer input. */
 export class SketchView {
   private readonly guides: SVGGElement;
   private readonly ink: SVGGElement;
@@ -25,7 +25,7 @@ export class SketchView {
     private readonly svg: SVGSVGElement,
     private readonly tools: ToolController,
   ) {
-    svg.setAttribute('viewBox', `0 0 ${PAD_SIZE} ${PAD_SIZE}`);
+    svg.setAttribute('viewBox', `${DISH.min} ${DISH.min} ${DISH.size} ${DISH.size}`);
     this.guides = svgEl('g', { class: 'guides' }, svg);
     this.ink = svgEl('g', { class: 'ink' }, svg);
     this.overlay = svgEl('g', { class: 'overlay' }, svg);
@@ -46,21 +46,19 @@ export class SketchView {
   }
 
   private updateHitRadius(): void {
-    const px = this.svg.getBoundingClientRect().width || PAD_SIZE;
-    this.tools.hitRadius = 9 * (PAD_SIZE / px);
+    this.tools.hitRadius = 9 * this.unitsPerPx;
   }
 
   private get unitsPerPx(): number {
-    const px = this.svg.getBoundingClientRect().width || PAD_SIZE;
-    return PAD_SIZE / px;
+    return DISH.size / (this.svg.getBoundingClientRect().width || DISH.size);
   }
 
   private toDoc(e: PointerEvent): Vec {
     const r = this.svg.getBoundingClientRect();
     const round = (n: number) => Math.round(n * 100) / 100;
     return {
-      x: round(((e.clientX - r.left) / r.width) * PAD_SIZE),
-      y: round(((e.clientY - r.top) / r.height) * PAD_SIZE),
+      x: round(DISH.min + ((e.clientX - r.left) / r.width) * DISH.size),
+      y: round(DISH.min + ((e.clientY - r.top) / r.height) * DISH.size),
     };
   }
 
@@ -118,8 +116,10 @@ export class SketchView {
     ];
     for (const [key, label] of lines) {
       const y = PAD_GUIDES[key];
-      svgEl('line', { x1: 0, x2: PAD_SIZE, y1: y, y2: y, class: `guide guide-${key}` }, this.guides);
-      const t = svgEl('text', { x: 12, y: Math.max(15, y - 8), class: 'guide-label' }, this.guides);
+      const chord = (at: number) => Math.sqrt(DISH.agar ** 2 - (at - DISH.center) ** 2);
+      const half = chord(y);
+      svgEl('line', { x1: DISH.center - half, x2: DISH.center + half, y1: y, y2: y, class: `guide guide-${key}` }, this.guides);
+      const t = svgEl('text', { x: DISH.center - Math.min(half, chord(y - 28)) + 22, y: y - 8, class: 'guide-label' }, this.guides);
       t.textContent = label;
     }
   }

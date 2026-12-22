@@ -22,9 +22,21 @@
   --line: #171512;
   --soft: #e3ddd0;
   --panel: #fffdf8;
+  /* Bread mold (Neurospora), sour agar, Penicillium, and something bacterial. */
   --accent: #ff5a36;
-  --sun: #ffd23f;
-  --guide: #ece7dc;
+  --sun: #d8e04a;
+  --spore: #45b79c;
+  --rot: #ff8fb1;
+  --agar: #f1e6a4;
+  --agar-deep: #d8c974;
+  --hypha: #fffef6;
+  --fuzz: #fffef6;
+  --glass: #e4efe9;
+  --glass-deep: #c9ddd4;
+  --shine: #ffffff;
+  --tape: #ffe08a;
+  --guide: #dccf86;
+  --agar-ink: #a8953a;
   --shadow: 4px 4px 0 var(--ink);
   --radius: 14px;
   --shout: 'Vonts Claw', ui-serif, Georgia, serif;
@@ -36,14 +48,23 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #151412;
-    --dot: #2c2a26;
-    --ink: #f1ece2;
-    --muted: #a39d91;
-    --line: #f1ece2;
-    --soft: #34312c;
-    --panel: #1e1c19;
-    --guide: #2a2824;
+    /* The inside of the fridge, with the light off. */
+    --paper: #0f1615;
+    --dot: #22302d;
+    --ink: #ecf3ec;
+    --muted: #95a59f;
+    --line: #ecf3ec;
+    --soft: #2b3a37;
+    --panel: #17211f;
+    --agar: #1d2b20;
+    --agar-deep: #2f4430;
+    --hypha: #8fb8a4;
+    --fuzz: #24362f;
+    --glass: #1a2927;
+    --glass-deep: #101b1a;
+    --shine: #7fa79c;
+    --guide: #31452f;
+    --agar-ink: #4e6a48;
     --shadow: 4px 4px 0 #000;
     color-scheme: dark;
   }
@@ -366,23 +387,140 @@ button.primary:not(:disabled) {
   min-width: 3ch;
 }
 
+/* The pad is a Petri dish. The view box leaves room for the rim, so the agar is about as big as the old square. */
 .pad-frame {
   position: relative;
-  width: min(580px, 100%);
+  width: min(700px, 100% + 20px);
   aspect-ratio: 1;
-  background: var(--panel);
-  border: 2px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: 6px 6px 0 var(--ink);
-  overflow: hidden;
+  margin: -6px 0;
+  container-type: inline-size;
 }
 #pad {
   display: block;
   width: 100%;
   height: 100%;
-  touch-action: none;
+  overflow: visible;
   user-select: none;
   cursor: crosshair;
+  /* Strokes start in the dish, but may end up anywhere. The page around it still scrolls. */
+  pointer-events: none;
+  /* Has to be here: browsers ignore it on the shapes inside. */
+  touch-action: none;
+}
+.dish-hit {
+  pointer-events: all;
+}
+/* Ink that was spilled over the rim stays within reach of the tools that edit it. */
+#pad:not([data-tool='scribble']) :is(.wet, .stroke, .anchor, .handle) {
+  pointer-events: all;
+}
+.dish-cast {
+  fill: var(--ink);
+}
+.dish-rim {
+  fill: var(--glass);
+  stroke: var(--line);
+  stroke-width: 4.5;
+}
+.dish-wall {
+  fill: var(--glass-deep);
+  stroke: var(--line);
+  stroke-width: 2.5;
+}
+.dish-agar {
+  fill: var(--agar);
+  stroke: var(--line);
+  stroke-width: 4.5;
+}
+.dish-shade {
+  fill: url(#agar-dots);
+}
+.dish-dot {
+  fill: var(--agar-deep);
+}
+.dish-shine {
+  fill: none;
+  stroke: var(--shine);
+  stroke-width: 15;
+  stroke-linecap: round;
+}
+.dish-hatch {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.dish-text {
+  fill: var(--line);
+  font: 600 19px ui-monospace, monospace;
+  letter-spacing: 0.34em;
+  opacity: 0.75;
+}
+.dish > :not(.dish-hit),
+.culture {
+  pointer-events: none;
+}
+.threads path {
+  fill: none;
+  stroke: var(--hypha);
+  stroke-linecap: round;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.threads .head {
+  stroke: var(--accent);
+  stroke-width: 11;
+}
+.threads path.on {
+  opacity: 1;
+}
+.colony path {
+  stroke: var(--line);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+.colony {
+  --bloom: var(--spore);
+}
+.colony.kind-1 {
+  --bloom: var(--sun);
+}
+.colony.kind-2 {
+  --bloom: var(--rot);
+}
+.colony.kind-3 {
+  --bloom: var(--accent);
+}
+.colony .zone-0 {
+  fill: color-mix(in srgb, var(--bloom) 45%, var(--fuzz));
+}
+.colony .zone-1 {
+  fill: var(--bloom);
+  stroke-width: 1.6;
+}
+.colony .zone-2 {
+  fill: color-mix(in srgb, var(--bloom) 72%, #171512);
+  stroke: none;
+}
+.tape {
+  position: absolute;
+  right: 1%;
+  bottom: 7%;
+  min-width: 27cqw;
+  padding: 1.2cqw 3.6cqw 1cqw;
+  text-align: center;
+  color: #171512;
+  background: var(--tape);
+  transform: rotate(-7deg);
+  clip-path: polygon(0 0, 3% 12%, 1% 25%, 4% 38%, 1% 52%, 3% 66%, 0 80%, 3% 100%, 98% 100%, 100% 86%, 97% 72%, 100% 58%, 97% 44%, 99% 30%, 97% 14%, 100% 0);
+  pointer-events: none;
+}
+.tape b {
+  display: block;
+  font: 400 max(20px, 5.2cqw)/0.95 var(--shout);
+}
+.tape span {
+  font: 600 max(8px, 1.6cqw)/1.2 ui-monospace, monospace;
 }
 #pad[data-tool='select'] {
   cursor: default;
@@ -393,7 +531,7 @@ button.primary:not(:disabled) {
   display: grid;
   place-items: center;
   font: 400 44px var(--display);
-  color: var(--soft);
+  color: var(--agar-ink);
   pointer-events: none;
   transition: opacity 0.3s;
 }
@@ -407,7 +545,7 @@ button.primary:not(:disabled) {
 }
 .guide-baseline,
 .guide-xHeight {
-  stroke: var(--soft);
+  stroke: var(--agar-ink);
   stroke-dasharray: 6 5;
 }
 .guide-label {
@@ -466,19 +604,6 @@ button.primary:not(:disabled) {
   stroke: var(--accent);
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
-}
-
-.idle {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 6px;
-}
-#idle-bar {
-  height: 100%;
-  width: 0;
-  background: repeating-linear-gradient(-45deg, var(--accent) 0 8px, var(--sun) 8px 16px);
 }
 
 .reading {
@@ -580,7 +705,7 @@ button.primary:not(:disabled) {
   opacity: 0;
 }
 .mutant.grown {
-  background: var(--sun);
+  background: var(--spore);
   color: #171512;
 }
 .mutant[data-species='auto'] {
@@ -698,7 +823,7 @@ button.primary:not(:disabled) {
   top: 4px;
   right: -2px;
   font: 700 10px/1 var(--ui);
-  background: var(--accent);
+  background: var(--rot);
   color: #171512;
   padding: 3px 8px 3px 6px;
   border-radius: 6px 0 0 6px;
@@ -768,7 +893,7 @@ button.primary:not(:disabled) {
 }
 .w5 {
   grid-column: span 5;
-  background: var(--sun);
+  background: var(--spore);
   color: #171512;
   font-size: 100px;
   line-height: 1.2;

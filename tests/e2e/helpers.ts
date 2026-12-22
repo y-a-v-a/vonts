@@ -1,11 +1,19 @@
 import type { Page } from '@playwright/test';
 
+/** Turns pad coordinates into pixels on the page. The drawing space is a 1000 x 1000 square inside the round dish. */
+export async function padPoint(page: Page) {
+  const m = await page.getByTestId('pad').evaluate((el) => {
+    const { a, d, e, f } = (el as unknown as SVGSVGElement).getScreenCTM()!;
+    return { a, d, e, f };
+  });
+  return (x: number, y: number): [number, number] => [m.a * x + m.e, m.d * y + m.f];
+}
+
 /** Pointer helpers that address the pad in its own 0..1000 coordinate space. Switches to the pen unless told otherwise. */
 export async function padTools(page: Page, tool: 'Pen' | 'Scribble' = 'Pen') {
   await page.getByRole('button', { name: tool, exact: true }).click();
   await page.getByTestId('pad').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  const box = (await page.getByTestId('pad').boundingBox())!;
-  const at = (x: number, y: number): [number, number] => [box.x + (x / 1000) * box.width, box.y + (y / 1000) * box.height];
+  const at = await padPoint(page);
   return {
     at,
     async click(x: number, y: number, modifiers: ('Alt' | 'Shift')[] = []) {
