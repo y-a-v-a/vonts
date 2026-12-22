@@ -30,6 +30,19 @@ describe('culture', () => {
     }
   });
 
+  it('does not freeze the page when the drawing gets big', () => {
+    const stroke = (k: number) => ({
+      id: `s${k}`,
+      closed: false,
+      anchors: Array.from({ length: 30 }, (_, i) => anchor(120 + 26 * i, 200 + 2 * k + 40 * Math.sin(i * 0.9 + k))),
+    });
+    const big = { paths: Array.from({ length: 300 }, (_, k) => stroke(k)) };
+    const start = performance.now();
+    expect(inoculate(big)!.colonies.length).toBeGreaterThan(20);
+    // Takes about 50 ms. It was many seconds when every point was compared with every other one.
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it('is the same every time for the same drawing', () => {
     expect(inoculate(SCRIBBLES[0].doc)).toEqual(inoculate(SCRIBBLES[0].doc));
   });

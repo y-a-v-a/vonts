@@ -78,8 +78,7 @@ export function readGenome(doc: SketchDoc): Genome | null {
   const bh = Math.max(1, box.maxY - box.minY);
   const diag = Math.hypot(bw, bh);
 
-  const longest = lines.reduce((a, b) => (span(b.pts) > span(a.pts) ? b : a));
-  const main = resample(longest, GESTURE_N);
+  const longest = longestOf(lines);
   // Flat drawings stay flat: only stretch an axis that has something to stretch.
   const sx = Math.max(bw, diag * 0.12);
   const sy = Math.max(bh, diag * 0.12);
@@ -97,8 +96,7 @@ export function readGenome(doc: SketchDoc): Genome | null {
   const sharp = turns.reduce((s, t) => s + (Math.abs(t) > 50 ? Math.abs(t) : 0), 0);
 
   return {
-    gesture: detrend(main.pts),
-    gestureInk: main.ink,
+    ...gestureOf(longest),
     ink,
     rhythm: rhythmOf(lines, step),
     sway: swayOf(ink),
@@ -116,8 +114,18 @@ export function readGenome(doc: SketchDoc): Genome | null {
   };
 }
 
+export type Gesture = Pick<Genome, 'gesture' | 'gestureInk'>;
+
+export const longestOf = (lines: InkLine[]): InkLine => lines.reduce((a, b) => (span(b.pts) > span(a.pts) ? b : a));
+
+/** The gesture of one line (y up). */
+export function gestureOf(line: InkLine): Gesture {
+  const { pts, ink } = resample(line, GESTURE_N);
+  return { gesture: detrend(pts), gestureInk: ink };
+}
+
 /** The gesture at any moment, as a loop: 0 and 1 are both at rest. */
-export function gestureAt(g: Pick<Genome, 'gesture' | 'gestureInk'>, t: number): Vec & { ink: number } {
+export function gestureAt(g: Gesture, t: number): Vec & { ink: number } {
   const u = (((t % 1) + 1) % 1) * (GESTURE_N - 1);
   const i = Math.min(GESTURE_N - 2, Math.floor(u));
   const f = u - i;
@@ -318,12 +326,24 @@ function cutsOf(ink: InkLine[]): [Vec, Vec][] {
     .map((c) => c.seg);
 }
 
-/** Expects ink scaled to about one unit across. */
-export function sporesOf(ink: InkLine[]): Spore[] {
-  const dots = ink.flatMap((l) => {
-    const r = resample(l, clamp(Math.round(span(l.pts) / 0.03), 4, 220));
-    return r.pts.map((p, i) => ({ p, w: r.ink[i] ** 2 }));
-  });
+/** At most `most` items, picked evenly. */
+export function thin<T>(items: T[], most: number): T[] {
+  const every = Math.ceil(items.length / most);
+  return every > 1 ? items.filter((_, i) => i % every === 0) : items;
+}
+
+/**
+ * Expects ink scaled to about one unit across. Every dot is compared with every other one, so cap
+ * their number where a big drawing must not take long.
+ */
+export function sporesOf(ink: InkLine[], cap = Infinity): Spore[] {
+  const dots = thin(
+    ink.flatMap((l) => {
+      const r = resample(l, clamp(Math.round(span(l.pts) / 0.03), 4, 220));
+      return r.pts.map((p, i) => ({ p, w: r.ink[i] ** 2 }));
+    }),
+    cap,
+  );
   const NEAR = 0.07;
   const seen = dots.map(({ p }) => dots.reduce((s, q) => (dist(p, q.p) < NEAR ? s + q.w : s), 0));
   const most = Math.max(...seen, 1e-6);

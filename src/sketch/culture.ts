@@ -1,7 +1,7 @@
 import { type Polyline, type Vec, bbox, clamp, dist } from '../geometry/vec';
 import { rng } from '../glyphs/build';
 import { colonize, territories } from '../feral/colony';
-import { type InkLine, gestureAt, readGenome, resample, span, sporesOf } from '../feral/genome';
+import { type InkLine, gestureAt, gestureOf, longestOf, resample, span, sporesOf, thin } from '../feral/genome';
 import { docSeed } from '../style/features';
 import { type SketchDoc, pathToInk } from './model';
 import { DISH } from './pad';
@@ -27,13 +27,20 @@ export interface Colony {
 
 export const ROUNDS = 24;
 
+/** This runs on the main thread after every edit, so a big drawing is sampled more coarsely instead of taking longer. */
+const SAMPLES = 800;
+
 const inDish = (p: Vec, margin: number) => Math.hypot(p.x - DISH.center, p.y - DISH.center) < DISH.agar - margin;
 
 /** Null when there is nothing on the agar to grow from. */
 export function inoculate(doc: SketchDoc): Culture | null {
-  const genome = readGenome(doc);
-  if (!genome) return null;
-  const lines: InkLine[] = doc.paths.filter((p) => p.anchors.length > 1).map((p) => pathToInk(p, 5));
+  const lines: InkLine[] = doc.paths
+    .filter((p) => p.anchors.length > 1)
+    .map((p) => pathToInk(p, 5))
+    .filter((l) => span(l.pts) > 1);
+  if (!lines.length) return null;
+  const longest = longestOf(lines);
+  const hand = gestureOf({ ...longest, pts: longest.pts.map((p) => ({ x: p.x, y: -p.y })) });
   const box = bbox(lines.map((l) => l.pts))!;
   const rand = rng(docSeed(doc));
   const total = lines.reduce((s, l) => s + span(l.pts), 0);
@@ -45,14 +52,14 @@ export function inoculate(doc: SketchDoc): Culture | null {
     if (spots.length < 34 && inDish(p, r * 1.1) && spots.every((s) => dist(s.p, p) > room)) spots.push({ p, r, at: rand() });
   };
   const small = lines.map((l) => ({ ...l, pts: l.pts.map((p) => ({ x: (p.x - box.minX) / across, y: (p.y - box.minY) / across })) }));
-  for (const { p, size } of sporesOf(small)) land({ x: box.minX + p.x * across, y: box.minY + p.y * across }, 22 + 44 * size * rand() ** 0.5, 74);
-  const walk = lines.map((l) => resample(l, Math.max(2, Math.round((span(l.pts) / total) * clamp(total / 11, 40, 620)))).pts);
-  for (const line of walk) for (const p of line) land(p, 13 + 22 * rand() ** 2, 58 + 70 * rand());
+  for (const { p, size } of sporesOf(small, SAMPLES)) land({ x: box.minX + p.x * across, y: box.minY + p.y * across }, 22 + 44 * size * rand() ** 0.5, 74);
+  const walk = thin(lines.flatMap((l) => resample(l, Math.max(2, Math.round((span(l.pts) / total) * clamp(total / 11, 40, 620)))).pts), SAMPLES);
+  for (const p of walk) land(p, 13 + 22 * rand() ** 2, 58 + 70 * rand());
   if (!spots.length) return null;
 
   // Threads only feed on agar: whatever was drawn over the rim stays clean.
   const food: Vec[] = [];
-  for (const p of walk.flat())
+  for (const p of walk)
     for (let q = 0; q < 3; q++) {
       const a = rand() * Math.PI * 2;
       const far = 14 + 96 * rand() ** 1.7;
@@ -64,7 +71,7 @@ export function inoculate(doc: SketchDoc): Culture | null {
     reach: 80,
     eat: 12,
     rounds: ROUNDS,
-    drift: (c, i) => gestureAt(genome, c.born / 24 + (i % 5) / 5).y * 0.6,
+    drift: (c, i) => gestureAt(hand, c.born / 24 + (i % 5) / 5).y * 0.6,
   });
   const rounds: Culture['rounds'] = Array.from({ length: ROUNDS }, () => []);
   const heads: Vec[][] = Array.from({ length: ROUNDS }, () => []);
@@ -75,7 +82,7 @@ export function inoculate(doc: SketchDoc): Culture | null {
     if (!fed.has(i) && rand() < 0.45) heads[Math.min(ROUNDS - 1, c.born + 5)].push(c.p);
   });
 
-  const rim = territories(spots, (t) => 0.2 * gestureAt(genome, t).y, 6);
+  const rim = territories(spots, (t) => 0.2 * gestureAt(hand, t).y, 6);
   const colonies = spots.map(({ p, r }, i): Colony => {
     const kind = i === 0 || rand() < 0.5 ? 0 : 1 + Math.floor(rand() * 3);
     return { p, kind, late: clamp(1 - r / 66, 0, 1) * 0.6, outlines: [1, ...(r > 24 ? [0.68] : []), ...(r > 40 ? [0.36] : [])].map((f) => rim(i, f)) };
