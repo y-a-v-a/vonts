@@ -27,8 +27,8 @@ for (let i = 0; i < 50; i++) {
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 
-async function open({ width = 1280, height = 900, dark = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light', reducedMotion: 'reduce' });
+async function open({ width = 1280, height = 900, dark = false, scale = 2 } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: dark ? 'dark' : 'light', reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.error('page error:', e.message));
   await page.goto(URL_);
@@ -43,7 +43,7 @@ async function grow(page, act, arg, { litter = false } = {}) {
   await page.waitForFunction((n) => Number(document.body.dataset.generated ?? 0) > n, n);
   if (litter) await page.waitForFunction(() => !document.querySelector('.mutant.empty'));
   await page.evaluate(() => document.fonts.ready);
-  await sleep(150);
+  await sleep(400); // the mold measures the page once it has settled
 }
 
 const preset = (page, id, opts) => grow(page, (id) => window.vonts.loadPreset(id), id, opts);
@@ -264,6 +264,7 @@ const shots = {
     await preset(page, 'claws');
     await setText(page, { '.w1': 'Alive', '.w4': 'BZZZT', '.w5': 'grrr' });
     await page.evaluate(() => document.querySelectorAll('.w2, .w3').forEach((el) => el.remove()));
+    await sleep(400);
     const frames = [];
     for (const features of ['normal', '"ss01"', '"ss02"']) {
       await page.locator('.waterfall').evaluate((el, f) => el.querySelectorAll('.panel').forEach((p) => (p.style.fontFeatureSettings = f)), features);
@@ -299,6 +300,7 @@ const shots = {
     await preset(page, 'streak');
     await setText(page, { '.w1': 'Spore', '.w4': 'FUZZ', '.w5': 'day 7' });
     await page.evaluate(() => document.querySelectorAll('.w2, .w3').forEach((el) => el.remove()));
+    await sleep(400);
     const frames = [];
     for (const features of ['"ss02"', '"calt" 0', '"ss01"']) {
       await page.locator('.waterfall').evaluate((el, f) => el.querySelectorAll('.panel').forEach((p) => (p.style.fontFeatureSettings = f)), features);
@@ -337,6 +339,20 @@ const shots = {
     await page.locator('.tape', { hasText: 'crossing' }).waitFor();
     frames.push(await shoot());
     writeFileSync(`${OUT}13-dish.png`, apng(frames, 900));
+  },
+
+  /** The same page while the feral slider goes up. */
+  async contamination() {
+    const page = await open({ height: 1420, scale: 1 });
+    await preset(page, 'spiral', { litter: true });
+    const frames = [];
+    for (const f of [0.3, 0.6, 0.8, 1]) {
+      await feral(page, f, 'auto');
+      await sleep(2500); // the species strip follows after the letters
+      await page.locator('.pad-frame').evaluate((el) => window.scrollBy({ top: el.getBoundingClientRect().top - 70, behavior: 'instant' }));
+      frames.push(await page.screenshot());
+    }
+    writeFileSync(`${OUT}14-contamination.png`, apng(frames, 900));
   },
 };
 

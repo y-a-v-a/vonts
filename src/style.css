@@ -460,19 +460,21 @@ button.primary:not(:disabled) {
 .culture {
   pointer-events: none;
 }
+/* Fades the stroke, not the element: a page full of mold has thousands of these, and
+   `opacity` makes the browser composite each one apart, on every repaint. */
 .threads path {
   fill: none;
   stroke: var(--hypha);
   stroke-linecap: round;
-  opacity: 0;
-  transition: opacity 0.16s;
+  stroke-opacity: 0;
+  transition: stroke-opacity 0.16s;
 }
 .threads .head {
   stroke: var(--accent);
   stroke-width: 11;
 }
 .threads path.on {
-  opacity: 1;
+  stroke-opacity: 1;
 }
 .colony path {
   stroke: var(--line);
@@ -501,6 +503,27 @@ button.primary:not(:disabled) {
 .colony .zone-2 {
   fill: color-mix(in srgb, var(--bloom) 72%, #171512);
   stroke: none;
+}
+.masthead,
+main > section {
+  position: relative;
+}
+/* What gets out of the dish. It lies on top of the page, but never gets in the way of a click. */
+.mold {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.mold .threads .thread {
+  stroke: var(--fuzz);
+}
+.mold .threads .casing {
+  stroke: var(--line);
 }
 .tape {
   position: absolute;

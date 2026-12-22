@@ -2,6 +2,7 @@ import './style.css';
 import { type SketchDoc, emptyDoc, isDocEmpty, isSketchDoc, cloneDoc } from './sketch/model';
 import { History } from './sketch/history';
 import { ToolController, type Tool } from './sketch/tools';
+import { Contamination } from './ui/contamination';
 import { Dish } from './ui/dish';
 import { SketchView } from './ui/sketchView';
 import { GlyphGrid } from './ui/glyphGrid';
@@ -9,7 +10,7 @@ import { Inspector } from './ui/inspector';
 import { LiveFont } from './ui/liveFont';
 import { sketchThumb } from './ui/thumb';
 import { PRESETS, SCRIBBLES, type Preset } from './sketch/presets';
-import { SPECIES_INFO, type SpeciesChoice } from './feral/catalog';
+import { RABID, SPECIES_INFO, type SpeciesChoice } from './feral/catalog';
 import { LitterStrip } from './ui/litter';
 import { fillText, fitText } from './ui/fit';
 import clawUrl from './assets/fonts/vonts-claw.otf?url';
@@ -83,6 +84,7 @@ const tools = new ToolController(emptyDoc(), 14, {
   },
 });
 const dish = new Dish(padEl);
+const contamination = new Contamination(document.querySelectorAll<HTMLElement>('.masthead, main > section'), padEl);
 const view = new SketchView(padEl, tools);
 const idle = new IdleTimer(IDLE_MS, () => void run());
 
@@ -139,7 +141,7 @@ function syncTemperature(): void {
   const t = temperature();
   temperatureOut.textContent = t > 0 ? `${t.toFixed(2)} ${temperatureLevel(t)}` : 'exact';
   const f = feral();
-  feralOut.textContent = f === 0 ? 'tame' : `${Math.round(f * 100)}${f > 0.88 ? ' rabid' : ''}`;
+  feralOut.textContent = f === 0 ? 'tame' : `${Math.round(f * 100)}${f > RABID ? ' rabid' : ''}`;
   rerollBtn.disabled = t === 0 && f === 0;
 }
 
@@ -220,6 +222,7 @@ async function run(): Promise<void> {
     }
     dressWordmark(true);
     fitPanels();
+    contamination.infect(doc);
     document.body.dataset.generated = String(Number(document.body.dataset.generated ?? 0) + 1);
   } catch (err) {
     setStatus(`Generation failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -409,6 +412,7 @@ let ticked = performance.now();
 (function tick(now = ticked) {
   const target = idle.pending ? 1 - idle.progress() : ripe && !tools.isDragging ? 1 : 0;
   dish.tend(target, Math.max(0, now - ticked), calm.matches ? 3 : 0);
+  contamination.tend(latest ? feral() : 0, Math.max(0, now - ticked), calm.matches);
   labelTape(target);
   ticked = now;
   requestAnimationFrame(tick);
@@ -421,7 +425,7 @@ function labelTape(grown: number): void {
   if (ripe && !dirty && latest) {
     const { species: kind, vitals } = latest;
     name = !kind ? 'Tame' : kind === 'chimera' ? 'Chimera' : SPECIES_INFO[kind].name;
-    note = vitals ? `${vitals.entropy.toFixed(2)} bits, ${vitals.crossings} crossing${vitals.crossings === 1 ? '' : 's'}` : 'measured, not grown';
+    note = feral() > RABID && kind ? 'containment failed' : vitals ? `${vitals.entropy.toFixed(2)} bits, ${vitals.crossings} crossing${vitals.crossings === 1 ? '' : 's'}` : 'measured, not grown';
   } else if (!isDocEmpty(tools.doc)) {
     name = ripe || idle.pending ? `day ${1 + Math.min(2, Math.floor((ripe ? 1 : grown) * 3))}` : 'day 0';
     note = 'do not open';
