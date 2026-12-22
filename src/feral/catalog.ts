@@ -19,5 +19,8 @@ export const SPECIES_INFO = {
 export type SpeciesId = keyof typeof SPECIES_INFO;
 export const SPECIES_IDS = Object.keys(SPECIES_INFO) as SpeciesId[];
 
+/** Above this feral setting letters start to infect each other and jump out of line. */
+export const RABID = 0.88;
+
 /** `auto` lets the drawing decide, `chimera` gives every letter a species of its own. */
 export type SpeciesChoice = SpeciesId | 'auto' | 'chimera';

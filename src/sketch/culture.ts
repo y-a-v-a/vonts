@@ -1,12 +1,12 @@
 import { type Polyline, type Vec, bbox, clamp, dist } from '../geometry/vec';
 import { rng } from '../glyphs/build';
-import { colonize, territories } from '../feral/colony';
-import { type InkLine, gestureAt, gestureOf, longestOf, resample, span, sporesOf, thin } from '../feral/genome';
+import { type Spot, colonize, territories } from '../feral/colony';
+import { type Gesture, type InkLine, gestureAt, gestureOf, longestOf, resample, span, sporesOf, thin } from '../feral/genome';
 import { docSeed } from '../style/features';
 import { type SketchDoc, pathToInk } from './model';
 import { DISH } from './pad';
 
-/** What grows in the dish while the pen rests: the drawing as a streak on a plate. Pad coordinates. */
+/** Mold, ready to be drawn. In pad units. */
 export interface Culture {
   colonies: Colony[];
   /** Threads by the round they grew in, as steps from one cell to the next. */
@@ -32,22 +32,31 @@ const SAMPLES = 800;
 
 const inDish = (p: Vec, margin: number) => Math.hypot(p.x - DISH.center, p.y - DISH.center) < DISH.agar - margin;
 
-/** Null when there is nothing on the agar to grow from. */
-export function inoculate(doc: SketchDoc): Culture | null {
-  const lines: InkLine[] = doc.paths
+const inkOf = (doc: SketchDoc): InkLine[] =>
+  doc.paths
     .filter((p) => p.anchors.length > 1)
     .map((p) => pathToInk(p, 5))
     .filter((l) => span(l.pts) > 1);
+
+/** The gesture behind a drawing. It shapes the rims and bends the threads of whatever grows from it. */
+export function handOf(doc: SketchDoc, lines = inkOf(doc)): Gesture | null {
   if (!lines.length) return null;
   const longest = longestOf(lines);
-  const hand = gestureOf({ ...longest, pts: longest.pts.map((p) => ({ x: p.x, y: -p.y })) });
+  return gestureOf({ ...longest, pts: longest.pts.map((p) => ({ x: p.x, y: -p.y })) });
+}
+
+/** What grows in the dish while the pen rests: the drawing as a streak on a plate. Null when there is nothing on the agar to grow from. */
+export function inoculate(doc: SketchDoc): Culture | null {
+  const lines = inkOf(doc);
+  const hand = handOf(doc, lines);
+  if (!hand) return null;
   const box = bbox(lines.map((l) => l.pts))!;
   const rand = rng(docSeed(doc));
   const total = lines.reduce((s, l) => s + span(l.pts), 0);
 
   // The biggest colonies start where the hand lingered, smaller ones along the rest of the line.
   const across = Math.max(box.maxX - box.minX, box.maxY - box.minY, 80);
-  const spots: { p: Vec; r: number; at: number }[] = [];
+  const spots: Spot[] = [];
   const land = (p: Vec, r: number, room: number) => {
     if (spots.length < 34 && inDish(p, r * 1.1) && spots.every((s) => dist(s.p, p) > room)) spots.push({ p, r, at: rand() });
   };
@@ -66,20 +75,26 @@ export function inoculate(doc: SketchDoc): Culture | null {
       const crumb = { x: p.x + Math.cos(a) * far, y: p.y + Math.sin(a) * far };
       if (inDish(crumb, 10)) food.push(crumb);
     }
+  return cultivate(spots, food, hand, rand, ROUNDS);
+}
+
+/** Every spot swells into a colony and sends out threads that look for the food. */
+export function cultivate(spots: Spot[], food: Vec[], hand: Gesture, rand: () => number, days: number, open?: (p: Vec) => boolean): Culture {
   const cells = colonize(food, spots.map((s) => s.p), {
     step: 11,
     reach: 80,
     eat: 12,
-    rounds: ROUNDS,
+    rounds: days,
+    open,
     drift: (c, i) => gestureAt(hand, c.born / 24 + (i % 5) / 5).y * 0.6,
   });
-  const rounds: Culture['rounds'] = Array.from({ length: ROUNDS }, () => []);
-  const heads: Vec[][] = Array.from({ length: ROUNDS }, () => []);
+  const rounds: Culture['rounds'] = Array.from({ length: days }, () => []);
+  const heads: Vec[][] = Array.from({ length: days }, () => []);
   const fed = new Set(cells.map((c) => c.parent));
   cells.forEach((c, i) => {
     if (c.parent < 0) return;
     rounds[c.born - 1].push([cells[c.parent].p, c.p]);
-    if (!fed.has(i) && rand() < 0.45) heads[Math.min(ROUNDS - 1, c.born + 5)].push(c.p);
+    if (!fed.has(i) && rand() < 0.45) heads[Math.min(days - 1, c.born + 5)].push(c.p);
   });
 
   const rim = territories(spots, (t) => 0.2 * gestureAt(hand, t).y, 6);

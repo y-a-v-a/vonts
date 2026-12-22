@@ -502,6 +502,27 @@ button.primary:not(:disabled) {
   fill: color-mix(in srgb, var(--bloom) 72%, #171512);
   stroke: none;
 }
+.masthead,
+main > section {
+  position: relative;
+}
+/* What gets out of the dish. It lies on top of the page, but never gets in the way of a click. */
+.mold {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.mold .threads .thread {
+  stroke: var(--fuzz);
+}
+.mold .threads .casing {
+  stroke: var(--line);
+}
 .tape {
   position: absolute;
   right: 1%;

@@ -19,6 +19,8 @@ export interface Climate {
   rounds: number;
   /** Turns the direction of growth by this many radians, so threads wander on their way to food. */
   drift?: (cell: Cell, index: number) => number;
+  /** Where threads may go. Without it, everywhere. */
+  open?: (p: Vec) => boolean;
 }
 
 /**
@@ -26,7 +28,7 @@ export interface Climate {
  * pulled grow one step toward the average pull, and eaten food stops pulling. Threads fork where
  * food lies on two sides and stop where another colony has been before them.
  */
-export function colonize(food: readonly Vec[], spores: readonly Vec[], { step, reach, eat, rounds, drift }: Climate): Cell[] {
+export function colonize(food: readonly Vec[], spores: readonly Vec[], { step, reach, eat, rounds, drift, open }: Climate): Cell[] {
   const cells: Cell[] = [];
   const alive = food.map(() => true);
   const nearest = new Int32Array(food.length).fill(-1);
@@ -43,8 +45,9 @@ export function colonize(food: readonly Vec[], spores: readonly Vec[], { step, r
     else grid.set(k, [i]);
   });
 
-  /** Adds a cell, unless it would not come any closer to any food. */
+  /** Adds a cell, unless it is not allowed there or would not come any closer to any food. */
   const settle = (cell: Cell): boolean => {
+    if (open && cell.parent >= 0 && !open(cell.p)) return false;
     const index = cells.length;
     let useful = false;
     for (let gx = -1; gx <= 1; gx++)

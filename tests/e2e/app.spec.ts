@@ -74,8 +74,8 @@ test('drawing again restarts the idle countdown', async ({ page }) => {
 /** How much of the culture shows: rounds of threads, and the size of the biggest colony. */
 const culture = (page: Page) =>
   page.evaluate(() => ({
-    threads: document.querySelectorAll('.threads path.on:not(.head)').length,
-    size: Math.max(0, ...[...document.querySelectorAll('.colony')].map((g) => Number(/scale\((.*?)\)/.exec(g.getAttribute('transform') ?? '')?.[1] ?? 0))),
+    threads: document.querySelectorAll('#pad .thread.on').length,
+    size: Math.max(0, ...[...document.querySelectorAll('#pad .colony')].map((g) => Number(/scale\((.*?)\)/.exec(g.getAttribute('transform') ?? '')?.[1] ?? 0))),
   }));
 
 test('a culture grows while the pen rests, withers when it returns, and stays once the letters are there', async ({ page }) => {
@@ -100,7 +100,7 @@ test('a culture grows while the pen rests, withers when it returns, and stays on
   const sizes = await page.evaluate(async () => {
     const seen: number[] = [];
     while (!document.body.dataset.generated) {
-      seen.push(document.querySelectorAll('.threads path.on:not(.head)').length);
+      seen.push(document.querySelectorAll('#pad .thread.on').length);
       await new Promise(requestAnimationFrame);
     }
     return seen;
@@ -120,7 +120,7 @@ test('without motion the culture shows as a few stills', async ({ page }) => {
   const seen = await page.evaluate(async () => {
     const stills = new Set<number>();
     while (!document.body.dataset.generated) {
-      stills.add(document.querySelectorAll('.threads path.on:not(.head)').length);
+      stills.add(document.querySelectorAll('#pad .thread.on').length);
       await new Promise(requestAnimationFrame);
     }
     return [...stills];
@@ -564,3 +564,87 @@ test('streaking the pad grows mold, and Boil lets it age', async ({ page }) => {
   expect(days[1]).toBeGreaterThan(days[0] * 1.3);
   expect(days[2]).toBeGreaterThan(days[1] * 1.1);
 });
+
+/** Threads and colonies that got out of the dish. */
+const loose = (page: Page) =>
+  page.evaluate(
+    () => document.querySelectorAll('.mold .thread.on').length + [...document.querySelectorAll('.mold .colony')].filter((c) => !c.getAttribute('transform')!.endsWith('scale(0.000)')).length,
+  );
+
+test('mold gets out of the dish as the font goes feral, and Clear disinfects the page', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const at = async (feral: number) => {
+    const n = await generatedCount(page);
+    await page.evaluate((f) => window.vonts.setFeral(f), feral);
+    await expect.poll(() => generatedCount(page), { timeout: 15_000 }).toBeGreaterThan(n);
+    await page.waitForTimeout(400);
+    return loose(page);
+  };
+  expect(await loose(page)).toBe(0);
+  await page.evaluate(() => window.vonts.loadPreset('rage'));
+  expect(await at(0)).toBe(0);
+  const some = await at(0.8);
+  expect(some).toBeGreaterThan(50);
+  await expect(page.getByTestId('tape')).toContainText('crossings');
+  expect(await at(1)).toBeGreaterThan(some * 1.5);
+  await expect(page.getByTestId('tape')).toContainText('containment failed');
+  await page.getByRole('button', { name: 'Clear' }).click();
+  await expect.poll(() => loose(page)).toBe(0);
+});
+
+test('the mold creeps instead of appearing all at once', async ({ page }) => {
+  await page.evaluate(() => window.vonts.loadPreset('rage'));
+  await expect.poll(() => loose(page), { timeout: 15_000 }).toBeGreaterThan(5);
+  const early = await loose(page);
+  await expect.poll(() => loose(page), { timeout: 5000 }).toBeGreaterThan(early + 50);
+});
+
+for (const width of [1280, 390])
+  test(`mold stays off controls and small text, and lets clicks through (${width}px wide)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => {
+      window.vonts.loadPreset('streak');
+      window.vonts.setFeral(1);
+    });
+    await expect.poll(() => loose(page), { timeout: 20_000 }).toBeGreaterThan(100);
+    await expect.poll(() => page.locator('.mutant.empty').count(), { timeout: 15_000 }).toBe(0);
+    await page.waitForTimeout(500);
+    const { points, hits, sideways } = await page.evaluate(() => {
+      const points: DOMPoint[] = [];
+      for (const path of document.querySelectorAll<SVGPathElement>('.mold .thread, .mold .head, .mold .zone-0')) {
+        const m = path.getScreenCTM()!;
+        for (const [, x, y] of path.getAttribute('d')!.matchAll(/([-\d.]+) ([-\d.]+)/g)) points.push(new DOMPoint(+x, +y).matrixTransform(m));
+      }
+      const off = 'button:not(.mutant, .cell), input, output, label, .hint, .tagline, #status, #prediction, .traits li, .credit p, .tape, .caption';
+      const hits = [...document.querySelectorAll(off)].filter((el) => {
+        // The tape is tilted, so its box has empty corners.
+        const air = el.classList.contains('tape') ? 12 : 0;
+        const r = el.getBoundingClientRect();
+        return points.some((p) => p.x > r.left + air && p.x < r.right - air && p.y > r.top + air && p.y < r.bottom - air);
+      });
+      return { points: points.length, hits: hits.map((h) => h.outerHTML.slice(0, 80)), sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+    });
+    expect(points).toBeGreaterThan(3000);
+    expect(hits).toEqual([]);
+    expect(sideways).toBe(0);
+
+    // Right through a colony that sits on a tile.
+    const target = await page.evaluate(() => {
+      document.querySelector('.litter')!.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const tiles = [...document.querySelectorAll<HTMLElement>('.mutant[aria-pressed="false"]')];
+      for (const c of document.querySelectorAll('.mutations .mold .colony'))
+        for (const tile of tiles) {
+          const r = c.getBoundingClientRect();
+          const t = tile.getBoundingClientRect();
+          // A few pixels in from the edge, because a tile moves when it is pressed.
+          const x = Math.min(Math.max(r.x + r.width / 2, t.left + 4), t.right - 4);
+          const y = Math.min(Math.max(r.y + r.height / 2, t.top + 4), t.bottom - 4);
+          if (x > r.left && x < r.right && y > r.top && y < r.bottom) return { x, y, species: tile.dataset.species! };
+        }
+      return null;
+    });
+    expect(target).not.toBeNull();
+    await page.mouse.click(target!.x, target!.y);
+    await expect(page.locator(`.mutant[data-species="${target!.species}"]`)).toHaveAttribute('aria-pressed', 'true');
+  });

@@ -12,7 +12,7 @@ import { padToFont } from './sketch/pad';
 import { type Genome, readGenome } from './feral/genome';
 import { type Mutant, feralStyle, mutate } from './feral/mutate';
 import { rankSpecies, speciesFor } from './feral/pick';
-import { SPECIES_IDS, type SpeciesChoice, type SpeciesId } from './feral/catalog';
+import { RABID, SPECIES_IDS, type SpeciesChoice, type SpeciesId } from './feral/catalog';
 
 export { padToFont, PAD_BASELINE, PAD_GUIDES } from './sketch/pad';
 
@@ -85,9 +85,6 @@ function isLetter(best: Prediction, drawing: Polyline[], style: StyleParams, gen
   const d = likeness(best.char, drawing, style);
   return d < 0.045 || (best.p > 0.95 && d < 0.09 && genome.crossings <= 3);
 }
-
-/** Above this feral setting letters start to infect each other and jump out of line. */
-export const RABID = 0.88;
 
 /** Default number of alternates per letter in a feral font. */
 export const ALTERNATES = 2;
