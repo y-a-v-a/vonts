@@ -55,6 +55,22 @@ The **vonts** masthead is set in *Vonts Claw*, the font in the top left corner a
 
 Regenerate them with `npm run screenshots`.
 
+## Specimens
+
+Seven fonts, each grown from a different preset, set in several sizes and weights. The red circles show the weight. Nothing here is lettered by hand: every line is text, set in a font that vonts made.
+
+<p>
+<img src="docs/specimen-1-thorn.png" width="24%" alt="Thorn, grown from Claws: “Every stroke of it bites back”, “Do not pet the letters”, “Grown not drawn”, “Nettle” and “BITE”, each line heavier than the one above">
+<img src="docs/specimen-2-shard.png" width="24%" alt="Shard, grown from Rage: a comics page with slanted panels that say “CRASH”, “Mind the glass”, “ZAP”, “No two letters crack alike” and “Broken on purpose every time”">
+<img src="docs/specimen-3-signal.png" width="24%" alt="Signal, grown from Swell: “is anybody out there”, “all lines are open”, “say it in waves”, “louder”, “AHOY” and “yo”, in waves that run from edge to edge">
+<img src="docs/specimen-4-melt.png" width="24%" alt="Melt, grown from Hail: “Ice cream is a deadline”, “Lick faster”, “Too hot” and “MILK”, on layers of ice cream that drip into each other">
+<img src="docs/specimen-5-tangle.png" width="24%" alt="Tangle, grown from Curls: one sentence that starts with “the pen never lifts” and spirals outward from the scribble until it runs off the paper">
+<img src="docs/specimen-6-eclipse.png" width="24%" alt="Eclipse, grown from Spiral: a quilt of black and colored targets, with subtitles because nobody can read it">
+<img src="docs/specimen-7-mold.png" width="24%" alt="Mold, grown from Streak: “it was bread on Monday now it is Culture and it has opinions” in a Petri dish, with mold climbing over the rim">
+</p>
+
+Redraw them with `npm run specimens`.
+
 ## Using it
 
 | Action | How |
@@ -224,6 +240,7 @@ npm run train:model  # retrain the classifier (~2 min), writes src/classifier/we
 npm run build:fonts  # regenerate the house fonts (Vonts Claw / Slab / Quill) from their preset sketches
 npm run screenshots  # rebuild and recapture screenshots/
 npm run film         # render the promo video (~1 min, needs ffmpeg), writes film/out/vonts-film.mp4
+npm run specimens    # draw the type specimens (~30 s), writes docs/
 ```
 
 Playwright normally downloads its own Chromium (`npx playwright install chromium`). To use one you already have, set `CHROMIUM_PATH`; the e2e tests and the screenshot scripts respect it.
@@ -252,6 +269,10 @@ npm run film -- 14.7 21.5   # film/out/still-14.7.png and still-21.5.png
 
 You need [ffmpeg](https://ffmpeg.org): `brew install ffmpeg` or `sudo apt install ffmpeg`.
 
+### The specimens
+
+`npm run specimens` draws the seven posters in `docs/`, or only some of them: `npm run specimens -- thorn mold`. Each poster grows its own font in five weights with the real generator, and shares its colors and parts with the page. The layouts and the words are in `specimens/posters.ts`, and `specimens/fonts.ts` says which scribble grows into what. Stick to letters, digits and spaces, because the fonts have nothing else.
+
 ### Project layout
 
 ```
@@ -270,8 +291,9 @@ src/
   idle.ts       the 3-second idle trigger
 tests/unit/     Vitest: geometry, tools, features, glyphs, outlines, classifier, generator, OTF, presets, freehand fitting, genome and species, alternates, cultures, outbreaks
 tests/e2e/      Playwright: drawing, touch, idle generation, incubation, contamination, recognition, export, weight, undo, select, presets, inspector, house fonts, scribbling, species, boil, alternates
-scripts/        classifier training, house fonts, screenshots, contact sheets, film
+scripts/        classifier training, house fonts, screenshots, contact sheets, film, specimens
 film/           the promo video: screenplay, stage, soundtrack
+specimens/      the type specimens: fonts, layouts;  docs/  the finished images
 screenshots/    README screenshots
 ```
 

@@ -1,8 +1,8 @@
 import { crc32 } from 'node:zlib';
 
-const SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+export const SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
-function* chunks(png) {
+export function* chunks(png) {
   for (let i = SIGNATURE.length; i < png.length; ) {
     const length = png.readUInt32BE(i);
     yield { type: png.toString('latin1', i + 4, i + 8), data: png.subarray(i + 8, i + 8 + length) };
@@ -10,7 +10,7 @@ function* chunks(png) {
   }
 }
 
-function chunk(type, data) {
+export function chunk(type, data) {
   const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
   const out = Buffer.alloc(body.length + 8);
   out.writeUInt32BE(data.length, 0);

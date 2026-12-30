@@ -33,6 +33,7 @@
     "train:model": "tsx scripts/train-classifier.ts",
     "build:fonts": "tsx scripts/build-brand-fonts.ts",
     "screenshots": "npm run build && node scripts/screenshots.mjs",
-    "film": "tsx scripts/film.ts"
+    "film": "tsx scripts/film.ts",
+    "specimens": "tsx scripts/specimens.mjs"
   }
 }
