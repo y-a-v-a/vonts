@@ -157,7 +157,7 @@ const shots = {
   async scribble() {
     const page = await open({ height: 1100 });
     const pad = page.getByTestId('pad');
-    await pad.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.locator('.studio').evaluate((el) => window.scrollTo({ top: el.offsetTop - 20, behavior: 'instant' }));
     const m = await pad.evaluate((el) => {
       const { a, d, e, f } = el.getScreenCTM();
       return { a, d, e, f };
@@ -173,7 +173,9 @@ const shots = {
       await page.mouse.move(...at(i / 220));
       if (i % 3 === 0) await sleep(i % 40 < 14 ? 14 : 3); // slow passages leave more ink
     }
-    await page.locator('.studio').screenshot({ path: `${OUT}02-scribble.png` });
+    // The section with the margin around it.
+    const height = await page.locator('.studio').evaluate((el) => el.getBoundingClientRect().bottom);
+    await page.screenshot({ path: `${OUT}02-scribble.png`, clip: { x: 0, y: 0, width: 1280, height } });
     await page.mouse.up();
   },
 
@@ -353,6 +355,23 @@ const shots = {
       frames.push(await page.screenshot());
     }
     writeFileSync(`${OUT}14-contamination.png`, apng(frames, 900));
+  },
+
+  /** Four of the rooms on the About page. */
+  async about() {
+    const page = await open({ height: 800, scale: 1 });
+    await page.goto(`${URL_}about.html`);
+    const rooms = [];
+    for (const color of ['.red', '.sun', '.teal', '.black']) {
+      const room = page.locator(`.room${color}`).first();
+      await room.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+      if (color !== '.red') await room.locator('.giant path').first().waitFor();
+      rooms.push(await room.screenshot());
+    }
+    await page.setContent(
+      `<body style="margin:0;width:1280px;display:grid;grid-template-columns:1fr 1fr">${rooms.map((png) => `<img style="display:block;width:100%" src="data:image/png;base64,${png.toString('base64')}">`).join('')}</body>`,
+    );
+    await page.locator('body').screenshot({ path: `${OUT}15-about.png` });
   },
 };
 

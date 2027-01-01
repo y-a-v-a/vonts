@@ -1,0 +1,220 @@
+/* Window-high rooms, each in one flat color of the page. */
+.about {
+  background: var(--accent);
+}
+.about main {
+  padding: 0;
+}
+.room {
+  --fg: #171512;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(28px, 5vh, 64px);
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: clamp(20px, 3vw, 44px) var(--pad);
+  overflow: hidden;
+  color: var(--fg);
+  background-color: var(--bg);
+}
+.room.red { --bg: #ff5a36; }
+.room.sun { --bg: #d8e04a; }
+.room.pink { --bg: #ff8fb1; }
+.room.teal { --bg: #45b79c; }
+.room.black { --fg: #fffdf8; --bg: #171512; }
+.room.paper { --fg: var(--ink); --bg: var(--paper); background-image: radial-gradient(var(--dot) 1.2px, transparent 1.3px); background-size: 22px 22px; }
+.room :focus-visible {
+  outline-color: var(--fg);
+}
+.about h1,
+.about h2,
+.about p,
+.about figure,
+.about dl,
+.about dd {
+  margin: 0;
+}
+.about h1 {
+  font: 400 clamp(110px, 21vw, 380px) / 0.92 var(--shout);
+}
+.about h2 {
+  font: 400 clamp(36px, 4.6vw, 72px) / 1 var(--slab);
+  text-wrap: balance;
+}
+.about p {
+  max-width: 60ch;
+  font-size: 17px;
+  text-wrap: pretty;
+}
+.about p + p {
+  margin-top: 0.8em;
+}
+.about h2 + p {
+  margin-top: 0.8em;
+}
+.about p.lead {
+  font-size: clamp(20px, 1.8vw, 27px);
+  line-height: 1.36;
+}
+.about p.small {
+  font-size: 14px;
+}
+.cols {
+  display: grid;
+  gap: 32px clamp(16px, 4vw, 64px);
+}
+/* Without room for two columns, the letter goes to the top and the text to the bottom. */
+.room > .cols:only-child {
+  flex: 1;
+  align-content: space-between;
+}
+.facts {
+  align-self: end;
+  border-bottom: 1.5px solid;
+}
+.facts div {
+  display: grid;
+  grid-template-columns: 6.5em 1fr;
+  gap: 16px;
+  padding: 9px 0;
+  border-top: 1.5px solid;
+}
+.facts dt {
+  font-weight: 700;
+}
+
+/* A letter as large as the room allows, and the scribble it came from. */
+.giant {
+  min-height: 46vw;
+}
+.giant button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.giant button:hover:not(:disabled),
+.giant button:active:not(:disabled) {
+  color: inherit;
+  background: none;
+  transform: none;
+  box-shadow: none;
+}
+.giant button svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 82vh;
+  overflow: visible;
+  fill: currentColor;
+  stroke: none;
+}
+.ages text {
+  font: 400 92px var(--slab);
+}
+.seed {
+  width: clamp(84px, 9vw, 140px);
+  margin-bottom: 28px;
+  color: #171512;
+  background: #fffdf8;
+  border: 2px solid #171512;
+  border-radius: 14px;
+  box-shadow: 4px 4px 0 #171512;
+  transform: rotate(-4deg);
+}
+.seed svg {
+  display: block;
+}
+.with-seed {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.with-seed .seed {
+  margin: 0;
+}
+
+.posters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px clamp(14px, 2vw, 32px);
+}
+.posters img {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-shadow: 4px 4px 0 var(--ink);
+  outline: 2px solid var(--ink);
+}
+.posters figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1em;
+  padding-top: 12px;
+  font-size: 14px;
+}
+.eighth {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  aspect-ratio: 4 / 5;
+  padding: 16px;
+  text-align: center;
+  text-decoration: none;
+  border: 2px dashed var(--fg);
+}
+.eighth span {
+  font: 400 clamp(40px, 6vw, 96px) / 1 var(--shout);
+}
+.eighth:hover {
+  color: #171512;
+  background: var(--sun);
+}
+
+.about .house {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.3em;
+  max-width: none;
+  font-size: clamp(76px, 15vw, 270px);
+  line-height: 1.1;
+}
+.house a {
+  text-decoration-thickness: 0.03em;
+  text-underline-offset: 0.14em;
+}
+.house a:hover {
+  color: #fffdf8;
+}
+
+@media (min-width: 860px) {
+  .cols {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .s5 {
+    grid-column: span 5;
+  }
+  .s7 {
+    grid-column: span 7;
+  }
+  .room > .cols:only-child {
+    align-content: stretch;
+    align-items: end;
+  }
+  .giant {
+    min-height: 0;
+  }
+  .ages button svg {
+    height: 56vh;
+  }
+  .posters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

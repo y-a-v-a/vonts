@@ -13,8 +13,6 @@ import { PRESETS, SCRIBBLES, type Preset } from './sketch/presets';
 import { RABID, SPECIES_INFO, type SpeciesChoice } from './feral/catalog';
 import { LitterStrip } from './ui/litter';
 import { fillText, fitText } from './ui/fit';
-import clawUrl from './assets/fonts/vonts-claw.otf?url';
-import slabUrl from './assets/fonts/vonts-slab.otf?url';
 import { IdleTimer } from './idle';
 import { Engine } from './engine';
 import type { GenerationResult } from './generator';
@@ -61,8 +59,6 @@ const grid = new GlyphGrid(gridEl, (ch) => inspector.open(ch));
 const litter = new LitterStrip($<HTMLElement>('#litter'), (id) => pickSpecies(id));
 const liveFont = new LiveFont(waterfallEl, document.documentElement);
 const padHint = $<HTMLElement>('#pad-hint');
-/** What the house font on the masthead was grown from. */
-const CLAWS = SCRIBBLES.find((p) => p.id === 'claws')!.doc;
 let latest: GenerationResult | null = null;
 /** Sampling seed; Reroll picks a new one. */
 let seed = 1;
@@ -168,13 +164,11 @@ function showBlurb(r: GenerationResult | null): void {
 /** The masthead wears whatever was grown last. */
 function dressWordmark(live: boolean): void {
   wordmarkEl.classList.toggle('live', live);
-  $<HTMLElement>('#credit-text').hidden = live;
-  $<HTMLElement>('#credit-live').hidden = !live;
-  $<HTMLElement>('#credit-thumb').replaceChildren(sketchThumb(live ? tools.doc : CLAWS));
   wordmarkEl.style.fontSize = '';
   if (!live) return;
   const width = wordmarkEl.getBoundingClientRect().width;
-  const room = Math.min(1180, document.documentElement.clientWidth - 48);
+  // The first column, next to the menu or under it.
+  const room = parseFloat(getComputedStyle(wordmarkEl.parentElement!).gridTemplateColumns);
   const size = parseFloat(getComputedStyle(wordmarkEl).fontSize);
   if (width > 0) wordmarkEl.style.fontSize = `${Math.min(190, (size * room) / width)}px`;
 }
@@ -450,10 +444,6 @@ for (const [row, list] of [['scribbles', SCRIBBLES], ['tidy', PRESETS]] as const
     b.addEventListener('click', () => loadPreset(p));
   }
 }
-
-$<HTMLElement>('#credit-thumb').append(sketchThumb(CLAWS));
-$<HTMLAnchorElement>('#claw-download').href = clawUrl;
-$<HTMLAnchorElement>('#slab-download').href = slabUrl;
 
 tools.setTool('scribble');
 litter.select(species);
