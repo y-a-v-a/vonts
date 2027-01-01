@@ -10,25 +10,23 @@
   <body>
     <header class="masthead">
       <h1 class="wordmark" aria-label="vonts"><span>v</span><span>o</span><span>n</span><span>t</span><span>s</span></h1>
+      <nav class="top" aria-label="Pages">
+        <a href="./" aria-current="page">Draw</a>
+        <a href="about.html">About</a>
+        <a href="making.html">Making of</a>
+        <a href="https://github.com/y-a-v-a/vonts">GitHub</a>
+      </nav>
       <p class="tagline">Scribble something. Wait three seconds. <em>It grows letters.</em></p>
-      <aside class="credit" id="credit" aria-label="About the masthead font">
-        <div class="credit-thumb" id="credit-thumb"></div>
-        <p>
-          <span id="credit-text">This title is set in <strong>Vonts Claw</strong>, grown by vonts from the scribble on the left.</span>
-          <span id="credit-live" hidden>This title was set in <strong>Vonts Claw</strong>. Now it wears the thing on the left.</span>
-          Headings use <strong>Vonts Slab</strong>, from its tamer days.
-          <span class="credit-links"><a id="claw-download" download="Vonts-Claw.otf">Claw.otf</a> · <a id="slab-download" download="Vonts-Slab.otf">Slab.otf</a></span>
-        </p>
-      </aside>
     </header>
 
     <main>
       <section class="studio" aria-labelledby="h-draw">
-        <h2 id="h-draw" class="step"><span class="num">1</span> Scribble</h2>
-
-        <div class="presets" id="presets" role="group" aria-label="Example sketches">
-          <div class="presets-row" data-row="scribbles"><span class="presets-label">or steal one</span></div>
-          <div class="presets-row small" data-row="tidy"><span class="presets-label">tidy ones</span></div>
+        <div class="glyphs-head">
+          <h2 id="h-draw" class="step"><span class="num">1</span> Scribble</h2>
+          <div class="presets" id="presets" role="group" aria-label="Example sketches">
+            <div class="presets-row" data-row="scribbles"><span class="presets-label">or steal one</span></div>
+            <div class="presets-row small" data-row="tidy"><span class="presets-label">tidy ones</span></div>
+          </div>
         </div>
 
         <div class="toolbar" role="toolbar" aria-label="Drawing tools">
@@ -129,6 +127,10 @@
         <kbd>Alt</kbd>+click toggle smooth · <kbd>Del</kbd> delete · <kbd>Ctrl/⌘</kbd>+<kbd>Z</kbd> undo
       </p>
       <p class="made">made with bad handwriting, polygon surgery and a very small neural network</p>
+      <div class="bottom">
+        <p>© 2026 <a href="https://www.y-a-v-a.org">Vincent Bruijn</a></p>
+        <nav aria-label="Links"><a href="./">Draw</a> <a href="about.html">About</a> <a href="making.html">Making of</a> <a href="https://github.com/y-a-v-a/vonts">GitHub</a></nav>
+      </div>
     </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The making of vonts</title>
+    <meta name="description" content="How a scribble becomes a font without a server: six measurements, a neural network of 59,710 numbers, 62 skeletons, fourteen species and some hungry mold. Every figure on the page runs live." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ff5a36'/%3E%3Cpath d='M7 25 C8 9 25 23 25 7' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E" />
+  </head>
+  <body class="rooms">
+    <main>
+      <section class="room red">
+        <nav class="top" aria-label="Pages">
+          <a class="brand" href="./">vonts</a>
+          <a href="./">Draw</a>
+          <a href="about.html">About</a>
+          <a href="making.html" aria-current="page">Making of</a>
+          <a href="https://github.com/y-a-v-a/vonts">GitHub</a>
+        </nav>
+        <h1 class="long">Making of</h1>
+        <div class="cols">
+          <div class="s7">
+            <p class="lead">No server makes your font. The page does it all by itself, with geometry, some luck and a very small brain.</p>
+            <p>This is how it gets from a scribble to a font file. The figures are not pictures: each one runs the real code, in your browser, while you look at it.</p>
+          </div>
+          <dl class="facts s5">
+            <div><dt>Runs</dt><dd>In your browser, on up to four threads.</dd></div>
+            <div><dt>Model</dt><dd>59,710 numbers of one byte each. Two dozen of them fit on a floppy disk.</dd></div>
+            <div><dt>Trained on</dt><dd>31,000 letters that vonts drew for itself. Nobody’s fonts.</dd></div>
+            <div><dt>Draws</dt><dd>Nothing. The model only looks, the letters come from rules.</dd></div>
+            <div><dt>Written in</dt><dd>TypeScript, with Clipper for the shapes and opentype.js for the file.</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="room paper" id="hand">
+        <div class="cols">
+          <figure class="s7"><svg class="reading" viewBox="-60 -60 1120 1120" aria-hidden="true"></svg></figure>
+          <div class="s5">
+            <h2>It reads your hand</h2>
+            <p class="lead">What you drew hardly matters. How you drew it does.</p>
+            <div class="choices" id="scribbles" role="group" aria-label="Scribbles"></div>
+            <p>Pick a scribble, and everything further down this page changes with it. These are six things vonts finds in it:</p>
+            <div class="choices" id="layers" role="group" aria-label="What vonts reads"></div>
+            <p id="layer-text" aria-live="polite"></p>
+            <dl class="facts" id="vitals"></dl>
+          </div>
+        </div>
+      </section>
+
+      <section class="room sun" id="brain">
+        <div class="cols">
+          <h2 class="s5">A very small brain</h2>
+          <div class="s7">
+            <p class="lead">There is a neural network in here. It looks at your drawing and guesses which letter it is, and that is all it does.</p>
+            <p>Tested on fresh letters from vonts itself, it is right 89 times out of 100. Most of its mistakes are twins, such as O, o and 0. When your drawing is a letter, it takes that letter’s place in the font.</p>
+            <p>But it only knows letters, so it sees them everywhere. Show it the knot. That is why its guess only counts if the drawing also lies close to the bones of that letter.</p>
+          </div>
+        </div>
+        <div class="way">
+          <figure>
+            <svg class="slate" viewBox="0 0 1000 1000" role="img" aria-label="Draw a letter here"></svg>
+            <figcaption><h3>You draw</h3><span class="choices" role="group" aria-label="Examples"><button type="button" data-show="letter">Letter</button><button type="button" data-show="knot">Knot</button><button type="button" data-show="nothing">Clear</button></span></figcaption>
+          </figure>
+          <figure>
+            <canvas class="retina" width="20" height="20" role="img" aria-label="The drawing as 20 by 20 pixels"></canvas>
+            <figcaption><h3>It sees</h3><p>20 by 20 pixels. Plus three numbers for what gets lost: how wide it was, and where the ink sat.</p></figcaption>
+          </figure>
+          <figure>
+            <canvas class="neurons" role="img" aria-label="The 128 neurons of the network, each drawn as the picture it looks for"></canvas>
+            <figcaption><h3>128 neurons light up</h3><p>Each looks for a pattern of its own: ink where it is black, no ink where it is white.</p></figcaption>
+          </figure>
+          <figure>
+            <ol class="guesses" aria-live="polite" aria-label="Best guesses"></ol>
+            <figcaption><h3>It guesses</h3><p>The best five of its 62 answers.</p></figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="room pink" id="bones">
+        <div class="cols">
+          <h2 class="s5">Sixty-two skeletons</h2>
+          <div class="s7">
+            <p class="lead">No letter comes out of a neural network. They are drawn by rules: an R is a stem, a bowl and a leg.</p>
+            <div class="choices" id="letters" role="group" aria-label="Letters"></div>
+          </div>
+        </div>
+        <div class="way tall">
+          <figure><svg data-stage="bones" aria-hidden="true"></svg><figcaption><h3>1. Bones</h3><p>Lines and arcs, without any thickness. There is one skeleton for every letter and digit.</p></figcaption></figure>
+          <figure><svg data-stage="measured" aria-hidden="true"></svg><figcaption><h3>2. Measured</h3><p>Width, slant, crossbar and pen come from your drawing. This is a font already, and a polite one.</p></figcaption></figure>
+          <figure><svg data-stage="bent" aria-hidden="true"></svg><figcaption><h3>3. Bent</h3><p>The ink of your scribble pulls the bones out of line, like a magnet under the paper.</p></figcaption></figure>
+          <figure><svg data-stage="grown" aria-hidden="true"></svg><figcaption><h3>4. Grown</h3><p>Then a species gets hold of them. This one is <b id="grown-species"></b>.</p></figcaption></figure>
+        </div>
+      </section>
+
+      <section class="room black" id="polite">
+        <figure><svg class="word" role="img" aria-label="The word Polite, as wild as the slider says"></svg></figure>
+        <div class="cols">
+          <div class="with-seed s7">
+            <button type="button" class="seed"></button>
+            <h2>The first version was too polite</h2>
+          </div>
+          <div class="s5">
+            <label class="slide"><span>Feral</span><input id="feral" type="range" min="0" max="100" value="0" /><output for="feral">0</output></label>
+            <p class="lead">It measured a scribble, took the averages and made a font. That was the problem: it made a font.</p>
+            <p>An average of a scribble is not a scribble. So the next version kept the line itself and let it loose on the letters. The slider runs from the one to the other.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="room paper" id="species">
+        <div class="cols">
+          <div class="with-seed s7">
+            <button type="button" class="seed"></button>
+            <h2>Fourteen ways to go wrong</h2>
+          </div>
+          <div class="s5">
+            <p class="lead">Your scribble picks its own species.</p>
+            <p>Thorn likes loose slashes, Eclipse likes spirals, and Mold likes it when you rub. The bars show how much each of them likes this one. Those are opinions, written down as numbers, and a pinch of luck can still tip the balance.</p>
+          </div>
+        </div>
+        <ol class="litter"></ol>
+      </section>
+
+      <section class="room teal" id="mold">
+        <div class="cols">
+          <figure class="s7"><svg class="feast" aria-hidden="true"></svg></figure>
+          <div class="s5">
+            <button type="button" class="seed"></button>
+            <h2>Nobody draws the mold</h2>
+            <label class="slide"><span>Round</span><input id="round" type="range" min="0" max="28" value="28" /><output for="round">28</output></label>
+            <p class="lead">It eats. Food lies scattered around the bones, spores land where your hand lingered, and the threads go looking for something to chew on.</p>
+            <p>The method is called space colonization. It was invented to grow the veins of leaves, and later whole trees. Here it is allowed to make a mess.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="room black" id="dice">
+        <figure><svg class="rolls" role="img"></svg></figure>
+        <div class="cols">
+          <div class="s7">
+            <h2>The font throws its own dice</h2>
+            <label class="type"><span>Type something</span><input type="text" id="text" value="moooo zzz" maxlength="16" spellcheck="false" autocomplete="off" autocapitalize="off" /></label>
+          </div>
+          <div class="s5">
+            <p class="lead">Every letter has three takes, and the font file itself decides which one you get.</p>
+            <p>There is a Markov chain in there, disguised as an OpenType feature. Which take comes next depends on the letter before it, and on the take that one was. There is only one rule: never the same take twice in a row.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="room red" id="plug">
+        <div>
+          <h2>Now pull the plug</h2>
+          <p class="made" aria-label="Made right here">Made right here</p>
+        </div>
+        <div class="cols">
+          <div class="s7">
+            <p class="lead">Turn off your Wi-Fi and press the button. It still works, because there was never anybody on the other side.</p>
+            <p><button type="button" id="grow">Grow another font</button></p>
+            <p>Every line of it is <a href="https://github.com/y-a-v-a/vonts">on GitHub</a>. Or stop reading and <a href="./">go and scribble</a>.</p>
+          </div>
+          <dl class="facts s5" id="receipt" aria-live="polite">
+            <div><dt>Scribble</dt><dd data-key="scribble"></dd></div>
+            <div><dt>Species</dt><dd data-key="species"></dd></div>
+            <div><dt>Letters</dt><dd data-key="letters"></dd></div>
+            <div><dt>Time</dt><dd data-key="time"></dd></div>
+            <div><dt>Font file</dt><dd data-key="size"></dd></div>
+            <div><dt>Sent away</dt><dd>Nothing.</dd></div>
+          </dl>
+        </div>
+        <footer class="bottom">
+          <p>© 2026 <a href="https://www.y-a-v-a.org">Vincent Bruijn</a></p>
+          <nav aria-label="Links"><a href="./">Draw</a> <a href="about.html">About</a> <a href="making.html">Making of</a> <a href="https://github.com/y-a-v-a/vonts">GitHub</a></nav>
+        </footer>
+      </section>
+    </main>
+    <script type="module" src="/src/making.ts"></script>
+  </body>
+</html>

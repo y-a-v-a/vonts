@@ -11,7 +11,6 @@ import { svgEl } from './svg';
 /** Where mold grows, the closest to the dish first. Insets are in CSS pixels. */
 const HOSTS: { on: string; inset: number; patches: number; size: number; from: number; to: number; round?: boolean }[] = [
   { on: '.pad-frame', inset: 30, patches: 13, size: 1.4, from: 0.3, to: 0.95, round: true },
-  { on: '.credit', inset: 8, patches: 3, size: 0.9, from: 0.6, to: 0.95 },
   { on: '.mutant', inset: 8, patches: 1, size: 0.85, from: 0.6, to: 1.02 },
   { on: '.cell', inset: 5, patches: 1, size: 0.5, from: 0.72, to: 1.3 },
   { on: '.panel', inset: 15, patches: 5, size: 1.15, from: 0.66, to: 0.96 },
@@ -21,7 +20,7 @@ const HOSTS: { on: string; inset: number; patches: number; size: number; from: n
 
 /** Whatever has to stay legible or clickable. */
 const CLEAN = `button:not(.mutant, .cell), input, output, label, .presets, .toolbar, .actions, .tagline, .hint,
-  .reading > *, .credit p, .credit-thumb, .tape, .caption, .empty-note`;
+  .reading > *, .tape, .caption, .empty-note`;
 
 /** Air between the edge of the pad and the rim of the dish. */
 const AIR = DISH.center - DISH.rim - DISH.min;

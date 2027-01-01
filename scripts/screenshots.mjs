@@ -122,6 +122,25 @@ async function poster(page, name, body, width = 1320) {
 
 const SCRIBBLES = ['claws', 'spiral', 'rage', 'nest', 'swell', 'curls', 'pulse', 'hail'];
 
+/** Rooms of one page, two by two. Each is ready when it shows the element it is listed with. */
+async function rooms(name, number, ready) {
+  const page = await open({ height: 800, scale: 1 });
+  await page.goto(`${URL_}${name}.html`);
+  const pictures = [];
+  for (const [selector, sign] of Object.entries(ready)) {
+    const room = page.locator(`.room${selector}`).first();
+    await room.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    await room.locator(sign).first().waitFor();
+    await sleep(300);
+    pictures.push(await room.screenshot());
+  }
+  const sheet = await open({ height: 800, scale: 1 });
+  await sheet.setContent(
+    `<body style="margin:0;width:1280px;display:grid;grid-template-columns:1fr 1fr">${pictures.map((png) => `<img style="display:block;width:100%" src="data:image/png;base64,${png.toString('base64')}">`).join('')}</body>`,
+  );
+  await sheet.locator('body').screenshot({ path: `${OUT}${number}-${name}.png` });
+}
+
 const shots = {
   /** Eight scribbles, what each one grew into, one word. */
   async gallery() {
@@ -157,7 +176,7 @@ const shots = {
   async scribble() {
     const page = await open({ height: 1100 });
     const pad = page.getByTestId('pad');
-    await pad.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.locator('.studio').evaluate((el) => window.scrollTo({ top: el.offsetTop - 20, behavior: 'instant' }));
     const m = await pad.evaluate((el) => {
       const { a, d, e, f } = el.getScreenCTM();
       return { a, d, e, f };
@@ -173,7 +192,9 @@ const shots = {
       await page.mouse.move(...at(i / 220));
       if (i % 3 === 0) await sleep(i % 40 < 14 ? 14 : 3); // slow passages leave more ink
     }
-    await page.locator('.studio').screenshot({ path: `${OUT}02-scribble.png` });
+    // The section with the margin around it.
+    const height = await page.locator('.studio').evaluate((el) => el.getBoundingClientRect().bottom);
+    await page.screenshot({ path: `${OUT}02-scribble.png`, clip: { x: 0, y: 0, width: 1280, height } });
     await page.mouse.up();
   },
 
@@ -353,6 +374,21 @@ const shots = {
       frames.push(await page.screenshot());
     }
     writeFileSync(`${OUT}14-contamination.png`, apng(frames, 900));
+  },
+
+  /** Four of the rooms on the About page. */
+  async about() {
+    await rooms('about', 15, {
+      '.red': 'h1',
+      '.sun': '.giant path',
+      '.teal': '.giant path',
+      '.black': '.giant path',
+    });
+  },
+
+  /** And four on the Making of page. */
+  async making() {
+    await rooms('making', 16, { '#brain': '.guesses li', '#bones': '[data-stage=grown] path', '#species': '.litter .winner', '#mold': '.feast .thread' });
   },
 };
 

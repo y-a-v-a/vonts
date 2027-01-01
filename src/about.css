@@ -1,0 +1,101 @@
+/* A letter as large as the room allows, and the scribble it came from. */
+.giant {
+  min-height: 46vw;
+}
+.giant button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.giant button:hover:not(:disabled),
+.giant button:active:not(:disabled) {
+  color: inherit;
+  background: none;
+  transform: none;
+  box-shadow: none;
+}
+.giant button svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 82vh;
+  overflow: visible;
+  fill: currentColor;
+  stroke: none;
+  /* A browser drops the click when the shape under it is redrawn between press and release. */
+  pointer-events: none;
+}
+.ages text {
+  font: 400 92px var(--slab);
+}
+.posters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px clamp(14px, 2vw, 32px);
+}
+.posters img {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-shadow: 4px 4px 0 var(--ink);
+  outline: 2px solid var(--ink);
+}
+.posters figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1em;
+  padding-top: 12px;
+  font-size: 14px;
+}
+.eighth {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  aspect-ratio: 4 / 5;
+  padding: 16px;
+  text-align: center;
+  text-decoration: none;
+  border: 2px dashed var(--fg);
+}
+.eighth span {
+  font: 400 clamp(40px, 6vw, 96px) / 1 var(--shout);
+}
+.eighth:hover {
+  color: #171512;
+  background: var(--sun);
+}
+
+.rooms .house {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.3em;
+  max-width: none;
+  font-size: clamp(76px, 15vw, 270px);
+  line-height: 1.1;
+}
+.house a {
+  text-decoration-thickness: 0.03em;
+  text-underline-offset: 0.14em;
+}
+.house a:hover {
+  color: #fffdf8;
+}
+
+@media (min-width: 860px) {
+  .giant {
+    min-height: 0;
+  }
+  .ages button svg {
+    height: 56vh;
+  }
+  .posters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

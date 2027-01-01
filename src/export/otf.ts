@@ -10,7 +10,7 @@ import { glyphName } from '../glyphs/charset';
 import { FONT } from '../glyphs/style';
 import { normalizeWinding } from '../render/outline';
 import { simplifyClosed } from '../geometry/vec';
-import { type GsubTable, restlessGsub } from './gsub';
+import { type GsubTable, restlessGsub, restlessSeed } from './gsub';
 
 export interface FontInfo {
   familyName?: string;
@@ -82,7 +82,7 @@ export function buildFont(glyphs: GlyphData[], info: FontInfo = {}): Font {
     glyphs: all,
   });
   if (glyphs.length && takes > 0)
-    (font.tables as unknown as { gsub: GsubTable }).gsub = restlessGsub(glyphs.length, takes, glyphs.reduce((h, g) => (h * 31 + g.advance) >>> 0, 7));
+    (font.tables as unknown as { gsub: GsubTable }).gsub = restlessGsub(glyphs.length, takes, restlessSeed(glyphs));
   return font;
 }
 

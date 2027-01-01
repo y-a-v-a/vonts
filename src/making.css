@@ -1,0 +1,355 @@
+/* Figures that run. The rooms themselves are in rooms.css. */
+.rooms h1.long {
+  font-size: clamp(84px, 17vw, 310px);
+}
+.rooms h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.room figure svg,
+.room canvas {
+  display: block;
+  width: 100%;
+}
+/* Flat rooms look the same in dark mode, and so do their controls. */
+.room:not(.paper) {
+  --ink: #171512;
+  --line: #171512;
+  --panel: #fffdf8;
+  --paper: #fffdf8;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0;
+}
+.choices .thumb {
+  width: 34px;
+  height: 34px;
+}
+.choices button:has(.thumb) {
+  padding: 4px;
+}
+.slide,
+.type {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 24px 0;
+  font-weight: 700;
+}
+.slide input {
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+  height: 32px;
+  accent-color: currentColor;
+}
+.slide output {
+  min-width: 2.2em;
+  font: 700 20px var(--slab);
+}
+button.seed {
+  flex: none;
+  justify-content: center;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid #171512;
+}
+button.seed:hover:not(:disabled) {
+  transform: rotate(4deg);
+}
+.room.black button.seed {
+  box-shadow: 4px 4px 0 #ff5a36;
+}
+button.seed .thumb {
+  width: 100%;
+  height: auto;
+}
+
+/* Four steps next to each other. */
+.way {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 36px clamp(16px, 2.4vw, 40px);
+}
+.way figcaption {
+  margin-top: 14px;
+}
+.way figcaption p {
+  font-size: 15px;
+}
+.way figcaption .choices {
+  margin: 8px 0 0;
+}
+
+/* ------------------------------------------------------------ the hand */
+
+.reading {
+  max-height: 84vh;
+  overflow: visible;
+}
+.reading .ink {
+  fill: var(--ink);
+}
+.reading.studied .ink {
+  opacity: 0.16;
+}
+.reading .mark {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.reading .bare {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-dasharray: 2 14;
+  stroke-linecap: round;
+}
+.reading .spot {
+  fill: var(--spore);
+  stroke: var(--ink);
+  stroke-width: 4;
+}
+#layer-text {
+  min-height: 4.5em;
+  margin-bottom: 14px;
+}
+#vitals dd,
+#receipt dd {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------ the brain */
+
+#brain .way > figure > :first-child {
+  aspect-ratio: 1;
+  max-width: 420px;
+}
+@media (max-width: 859px) {
+  #brain .way > :first-child,
+  #brain .way > :last-child {
+    grid-column: 1 / -1;
+  }
+  #brain .guesses {
+    aspect-ratio: auto;
+    gap: 8px;
+  }
+}
+.slate {
+  color: #171512;
+  background: #fffdf8;
+  border: 2px solid #171512;
+  border-radius: 14px;
+  box-shadow: 4px 4px 0 #171512;
+  cursor: crosshair;
+  touch-action: none;
+}
+.slate path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 34;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.retina {
+  background: #fffdf8;
+  image-rendering: pixelated;
+}
+.guesses {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guesses li {
+  display: grid;
+  grid-template-columns: clamp(38px, 3.8vw, 56px) 1fr 3em;
+  align-items: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.guesses b {
+  font: 400 clamp(34px, 3.4vw, 50px) / 1.1 var(--slab);
+}
+.bar {
+  display: block;
+  height: 14px;
+}
+.bar::before {
+  content: '';
+  display: block;
+  width: calc(var(--part) * 100%);
+  min-width: 2px;
+  height: 100%;
+  background: currentColor;
+  border-radius: 0 4px 4px 0;
+}
+
+/* ------------------------------------------------------------ the letters */
+
+.way.tall svg {
+  height: clamp(180px, 46vh, 460px);
+  overflow: visible;
+}
+.way svg .shape {
+  fill: #171512;
+}
+.way svg .bone {
+  fill: none;
+  stroke: #171512;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.way svg .bone.inside {
+  stroke: #ff8fb1;
+}
+.way svg .bone.before {
+  stroke-width: 5;
+  stroke-dasharray: 1 16;
+}
+.way svg .joint {
+  fill: #fffdf8;
+  stroke: #171512;
+  stroke-width: 7;
+}
+.word {
+  height: clamp(200px, 50vh, 560px);
+  overflow: visible;
+  fill: currentColor;
+}
+.litter {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(40%, 130px), 1fr));
+  gap: 40px clamp(14px, 2.2vw, 36px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.litter svg {
+  display: block;
+  width: 100%;
+  height: clamp(110px, 20vh, 240px);
+  margin-bottom: 12px;
+  fill: currentColor;
+}
+.litter .bar {
+  height: 8px;
+  margin-top: 6px;
+  background: var(--soft);
+  border-radius: 0 4px 4px 0;
+}
+.litter .winner {
+  color: #171512;
+  background: var(--sun);
+  outline: clamp(5px, 1vw, 12px) solid var(--sun);
+}
+.litter .winner .bar {
+  background: #b9c02f;
+}
+.litter .winner .name::after {
+  content: ', the winner';
+  font-weight: 400;
+}
+.name {
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------ the mold */
+
+.feast {
+  height: clamp(320px, 84vh, 900px);
+}
+.feast .food {
+  fill: #fffdf8;
+}
+.feast .food .eaten {
+  opacity: 0;
+}
+.feast .bone {
+  fill: none;
+  stroke: #171512;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.feast .thread {
+  fill: none;
+  stroke: #171512;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.feast .later {
+  display: none;
+}
+.feast .spore {
+  fill: #ff5a36;
+  stroke: #171512;
+  stroke-width: 5;
+}
+
+/* ------------------------------------------------------------ the dice */
+
+.rolls {
+  height: clamp(180px, 46vh, 520px);
+  overflow: visible;
+}
+.rolls text {
+  font: 400 190px var(--slab);
+  text-anchor: middle;
+}
+.take-0 {
+  fill: #fffdf8;
+}
+.take-1 {
+  fill: #d8e04a;
+}
+.take-2 {
+  fill: #ff8fb1;
+}
+.type {
+  flex-wrap: wrap;
+}
+.type input {
+  flex: 1 1 200px;
+  width: 0;
+  max-width: 420px;
+  padding: 10px 14px;
+  font: 400 24px var(--slab);
+  color: #171512;
+  background: #fffdf8;
+  border: 0;
+  border-radius: 10px;
+}
+
+/* ------------------------------------------------------------ the plug */
+
+.rooms .made {
+  max-width: none;
+  margin-top: 0.15em;
+  font: 400 clamp(56px, 13vw, 240px) / 1.25 var(--live-font, var(--shout));
+  overflow-wrap: anywhere;
+}
+#grow {
+  padding: 12px 20px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+@media (min-width: 860px) {
+  .way {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1000px) {
+  .litter {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}

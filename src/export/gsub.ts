@@ -35,6 +35,21 @@ export function restlessTransitions(letters: number, takes: number, seed: number
   return next;
 }
 
+/** Every font throws its own dice. The letters' widths decide which ones. */
+export const restlessSeed = (glyphs: readonly { advance: number }[]): number => glyphs.reduce((h, g) => (h * 31 + g.advance) >>> 0, 7);
+
+/** Which take `calt` gives every character of a text. `chars` are the letters of the font in order; anything else counts as a space. */
+export function rollTakes(text: string, chars: readonly string[], takes: number, seed: number): number[] {
+  const next = restlessTransitions(chars.length, takes, seed);
+  let before = 0;
+  return [...text].map((ch) => {
+    const i = chars.indexOf(ch);
+    const take = i < 0 ? 0 : next[before];
+    before = i < 0 ? SPACE_ID : FIRST_LETTER_ID + i + take * chars.length;
+    return take;
+  });
+}
+
 /**
  * Entropy that ships inside the font file. `calt` (on by default in browsers and most design apps)
  * swaps letters for alternates while you type; `ss01`, `ss02`, … switch a whole text to one take.

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parse } from 'opentype.js';
-import { FIRST_LETTER_ID, SPACE_ID, restlessGsub, restlessTransitions } from '../../src/export/gsub';
+import { FIRST_LETTER_ID, SPACE_ID, restlessGsub, restlessTransitions, rollTakes } from '../../src/export/gsub';
 import { fontToArrayBuffer } from '../../src/export/otf';
 import { generate } from '../../src/generator';
 import { SCRIBBLES } from '../../src/sketch/presets';
@@ -44,6 +44,12 @@ function applyGsub(text: string, features: string[]): number[] {
 
 describe('entropy inside the font', () => {
   const letters = CHARSET.length;
+
+  it('the takes shown on the Making of page are the ones the font picks', () => {
+    const text = 'Sphinx of black quartz judge my vow zzz 0011';
+    const takes = applyGsub(text, ['calt']).map((id) => (id === SPACE_ID ? 0 : Math.floor((id - FIRST_LETTER_ID) / letters)));
+    expect(rollTakes(text, CHARSET, 2, 7)).toEqual(takes);
+  });
 
   it('a stylistic set puts every letter in one take, also while calt is on', () => {
     const text = 'Sphinx of black quartz judge my vow zzz 0011';
