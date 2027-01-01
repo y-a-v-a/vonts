@@ -27,6 +27,8 @@
   overflow: visible;
   fill: currentColor;
   stroke: none;
+  /* A browser drops the click when the shape under it is redrawn between press and release. */
+  pointer-events: none;
 }
 .ages text {
   font: 400 92px var(--slab);

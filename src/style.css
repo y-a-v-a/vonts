@@ -127,12 +127,17 @@ code {
   text-decoration: none;
 }
 @media (max-width: 480px) {
-  .top {
-    gap: 4px clamp(8px, 3vw, 13px);
-    font-size: 15px;
+  /* Everything on one line, however wide the font of the phone is. */
+  .top:has(.brand) {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: clamp(12px, 3.9vw, 16px);
+    white-space: nowrap;
   }
   .top .brand,
   .top .brand:hover {
+    margin-right: 0;
     font-size: 34px;
   }
 }

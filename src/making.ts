@@ -428,7 +428,7 @@ async function drawSpecies(): Promise<void> {
     return li;
   }));
 }
-figure('#species', () => void drawSpecies());
+figure('#species', drawSpecies);
 
 /* ------------------------------------------------------------ the mold */
 

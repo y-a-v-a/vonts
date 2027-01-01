@@ -23,6 +23,13 @@ test('one scribble runs through the whole page', async ({ page }) => {
   await expect(page.locator('.litter li')).toHaveCount(14);
   await expect(page.locator('.litter .winner .name')).toHaveText('Tangle');
 
+  // Another letter goes for every figure that shows one.
+  const shown = () => page.locator('.litter path, [data-stage=grown] path').evaluateAll((paths) => paths.map((p) => p.getAttribute('d')));
+  const old = await shown();
+  expect(old).toHaveLength(15);
+  await page.getByRole('button', { name: 'k', exact: true }).click();
+  await expect.poll(async () => (await shown()).filter((d) => old.includes(d)).length).toBe(0);
+
   // Any card with the scribble on it deals the next one, also for what is already on the page.
   await page.locator('#species .seed').click();
   await expect(page.locator('#grown-species')).toHaveText('Swarm');

@@ -41,6 +41,19 @@ test('the giant letters grow when they scroll into view, and again when pressed'
   await expect(letter).not.toHaveAttribute('d', before);
 });
 
+test('a letter takes a slow press, also while it boils', async ({ page }) => {
+  await page.goto('/about.html');
+  const figure = page.locator(giant('thorn'));
+  await figure.scrollIntoViewIfNeeded();
+  await expect(figure.locator('path')).toHaveCount(1);
+  await page.waitForTimeout(1200);
+  const atRest = (await figure.locator('path').getAttribute('d'))!;
+  // The pointer arrives, so the letter starts to boil, and the button stays down for a few frames of it.
+  await figure.locator('button').click({ delay: 300 });
+  await page.waitForTimeout(1500);
+  await expect(figure.locator('path')).not.toHaveAttribute('d', atRest);
+});
+
 test('a letter boils for a moment and comes to rest', async ({ page }) => {
   await page.goto('/about.html');
   const figure = page.locator(giant('thorn'));
@@ -79,9 +92,12 @@ for (const width of [1280, 360])
     const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     for (const path of ['/about.html', '/making.html']) {
       await page.goto(path);
+      // One line of menu, also on a phone with a wide font.
+      await page.addStyleTag({ content: ':root { --ui: Verdana, "DejaVu Sans", sans-serif }' });
       expect(await sideways()).toBe(0);
-      // One line of menu, also on a phone.
       expect((await page.locator('.top').boundingBox())!.height).toBeLessThan(60);
+      const last = (await page.locator('.top a').last().boundingBox())!;
+      expect(last.x + last.width).toBeLessThanOrEqual(width);
     }
     await page.goto('/');
     for (const id of ['spiral', 'swell']) {
