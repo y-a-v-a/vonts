@@ -39,7 +39,7 @@
   --agar-ink: #a8953a;
   --shadow: 4px 4px 0 var(--ink);
   --radius: 14px;
-  /* Lines up everything on both pages. */
+  /* Lines up everything, on every page. */
   --pad: max(16px, 4vw, 50vw - 740px);
   --shout: 'Vonts Claw', ui-serif, Georgia, serif;
   --display: 'Vonts Quill', ui-serif, Georgia, serif;
@@ -96,7 +96,7 @@ code {
   font: 0.9em ui-monospace, monospace;
 }
 
-/* ------------------------------------------------------------ menu and footer, on both pages */
+/* ------------------------------------------------------------ menu and footer, on every page */
 
 .top,
 .bottom,
@@ -125,6 +125,16 @@ code {
   padding: 0;
   font: 400 44px/1 var(--shout);
   text-decoration: none;
+}
+@media (max-width: 480px) {
+  .top {
+    gap: 4px clamp(8px, 3vw, 13px);
+    font-size: 15px;
+  }
+  .top .brand,
+  .top .brand:hover {
+    font-size: 34px;
+  }
 }
 .bottom {
   justify-content: space-between;

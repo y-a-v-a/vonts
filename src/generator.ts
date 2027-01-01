@@ -191,7 +191,7 @@ export function generate(doc: SketchDoc, opts: GenerateOptions): GenerationResul
 }
 
 /** Calm drawings make calmer mutants: the same slider position bites harder on a frantic scribble. At 1 nothing is calm. */
-const feralStrength = (feral: number, g: Genome): number => {
+export const feralStrength = (feral: number, g: Genome): number => {
   const calm = 0.76 + 0.42 * g.chaos;
   return clamp(feral * (calm + (1 - calm) * Math.pow(feral, 8)), 0, 1);
 };

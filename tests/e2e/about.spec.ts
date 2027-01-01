@@ -7,13 +7,16 @@ const { parse } = createRequire(import.meta.url)('opentype.js') as typeof OpenTy
 
 const giant = (species: string) => `.giant[data-species="${species}"]`;
 
-test('the menu leads to the About page and back', async ({ page }) => {
+test('the menu leads to every page and back', async ({ page }) => {
   await page.goto('/');
   const menu = page.getByRole('navigation', { name: 'Pages' });
   await expect(menu.getByRole('link', { name: 'Draw' })).toHaveAttribute('aria-current', 'page');
   await menu.getByRole('link', { name: 'About' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('About');
   await expect(menu.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page');
+  await menu.getByRole('link', { name: 'Making of' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Making of');
+  await expect(menu.getByRole('link', { name: 'Making of' })).toHaveAttribute('aria-current', 'page');
   await menu.getByRole('link', { name: 'Draw' }).click();
   await expect(page.getByTestId('pad')).toBeVisible();
 });
@@ -70,12 +73,16 @@ test('the house fonts and the posters can be taken home', async ({ page }) => {
   }
 });
 
-for (const width of [1280, 390])
-  test(`both pages fit a window of ${width}px, and the title survives a new font`, async ({ page }) => {
+for (const width of [1280, 360])
+  test(`all pages fit a window of ${width}px, and the title survives a new font`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    await page.goto('/about.html');
-    expect(await sideways()).toBe(0);
+    for (const path of ['/about.html', '/making.html']) {
+      await page.goto(path);
+      expect(await sideways()).toBe(0);
+      // One line of menu, also on a phone.
+      expect((await page.locator('.top').boundingBox())!.height).toBeLessThan(60);
+    }
     await page.goto('/');
     for (const id of ['spiral', 'swell']) {
       await page.evaluate((id) => window.vonts.loadPreset(id), id);

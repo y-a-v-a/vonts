@@ -122,6 +122,25 @@ async function poster(page, name, body, width = 1320) {
 
 const SCRIBBLES = ['claws', 'spiral', 'rage', 'nest', 'swell', 'curls', 'pulse', 'hail'];
 
+/** Rooms of one page, two by two. Each is ready when it shows the element it is listed with. */
+async function rooms(name, number, ready) {
+  const page = await open({ height: 800, scale: 1 });
+  await page.goto(`${URL_}${name}.html`);
+  const pictures = [];
+  for (const [selector, sign] of Object.entries(ready)) {
+    const room = page.locator(`.room${selector}`).first();
+    await room.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    await room.locator(sign).first().waitFor();
+    await sleep(300);
+    pictures.push(await room.screenshot());
+  }
+  const sheet = await open({ height: 800, scale: 1 });
+  await sheet.setContent(
+    `<body style="margin:0;width:1280px;display:grid;grid-template-columns:1fr 1fr">${pictures.map((png) => `<img style="display:block;width:100%" src="data:image/png;base64,${png.toString('base64')}">`).join('')}</body>`,
+  );
+  await sheet.locator('body').screenshot({ path: `${OUT}${number}-${name}.png` });
+}
+
 const shots = {
   /** Eight scribbles, what each one grew into, one word. */
   async gallery() {
@@ -359,19 +378,17 @@ const shots = {
 
   /** Four of the rooms on the About page. */
   async about() {
-    const page = await open({ height: 800, scale: 1 });
-    await page.goto(`${URL_}about.html`);
-    const rooms = [];
-    for (const color of ['.red', '.sun', '.teal', '.black']) {
-      const room = page.locator(`.room${color}`).first();
-      await room.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
-      if (color !== '.red') await room.locator('.giant path').first().waitFor();
-      rooms.push(await room.screenshot());
-    }
-    await page.setContent(
-      `<body style="margin:0;width:1280px;display:grid;grid-template-columns:1fr 1fr">${rooms.map((png) => `<img style="display:block;width:100%" src="data:image/png;base64,${png.toString('base64')}">`).join('')}</body>`,
-    );
-    await page.locator('body').screenshot({ path: `${OUT}15-about.png` });
+    await rooms('about', 15, {
+      '.red': 'h1',
+      '.sun': '.giant path',
+      '.teal': '.giant path',
+      '.black': '.giant path',
+    });
+  },
+
+  /** And four on the Making of page. */
+  async making() {
+    await rooms('making', 16, { '#brain': '.guesses li', '#bones': '[data-stage=grown] path', '#species': '.litter .winner', '#mold': '.feast .thread' });
   },
 };
 

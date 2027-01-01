@@ -1,4 +1,5 @@
 import './style.css';
+import './rooms.css';
 import './about.css';
 import clawUrl from './assets/fonts/vonts-claw.otf?url';
 import quillUrl from './assets/fonts/vonts-quill.otf?url';
